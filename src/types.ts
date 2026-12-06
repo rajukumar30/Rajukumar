@@ -66,6 +66,8 @@ export interface SiteContent {
     phoneDisplay: string
     linkedin: string
     linkedinLabel: string
+    github: string
+    githubLabel: string
     handwritten: string
     location: string
   }

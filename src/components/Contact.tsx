@@ -1,79 +1,46 @@
-import { Fragment } from 'react'
 import type { SiteContent } from '@/types'
-import { cssVars } from '@/lib/utils'
-import Star from './Star'
 import CopyButton from './CopyButton'
 
-const STARS: Record<string, string>[] = [
-  { top: '9%', left: '7%', '--s': '30px', animationDelay: '-0s' },
-  { top: '20%', right: '9%', '--s': '24px', animationDelay: '-1.2s' },
-  { bottom: '24%', left: '5%', '--s': '26px', animationDelay: '-2s' },
-  { bottom: '10%', right: '12%', '--s': '34px', animationDelay: '-0.7s' },
-]
+function Arrow() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+      <path d="M6 18 18 6M7 6h11v11" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
 
 export default function Contact({ contact }: { contact: SiteContent['contact'] }) {
+  const links = [
+    { label: 'Email', value: contact.email, href: `mailto:${contact.email}`, copy: true },
+    { label: 'Phone', value: contact.phoneDisplay, href: `tel:${contact.phone}` },
+    { label: 'LinkedIn', value: contact.linkedinLabel, href: contact.linkedin, external: true },
+    { label: 'GitHub', value: contact.githubLabel, href: contact.github, external: true },
+  ]
+  const title = contact.title.replace(/\.$/, '')
+
   return (
-    <section className="contact" id="contact">
-      {STARS.map((s, i) => (
-        <Star key={i} style={cssVars(s)} />
-      ))}
-      <div className="wrap">
-        <span className="avail rv">
-          <i />
-          {contact.available}
-        </span>
-        <h2 className="rv">
-          {contact.title.split('\n').map((line, i, all) => (
-            <Fragment key={i}>
-              {line}
-              {i < all.length - 1 && <br />}
-            </Fragment>
-          ))}
-        </h2>
-        <p className="rv">{contact.text}</p>
-
-        <div className="cg rv">
-          <div className="cc">
-            <a className="cl" href={`mailto:${contact.email}`}>
-              <span className="ic">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <rect x="3" y="5" width="18" height="14" rx="2" />
-                  <path d="m3 7 9 6 9-6" />
-                </svg>
-              </span>
-              <span>
-                <small>Email</small>
-                <b>{contact.email}</b>
-              </span>
-            </a>
-            <CopyButton text={contact.email} />
-          </div>
-          <div className="cc">
-            <a className="cl" href={`tel:${contact.phone}`}>
-              <span className="ic">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z" />
-                </svg>
-              </span>
-              <span>
-                <small>Phone</small>
-                <b>{contact.phoneDisplay}</b>
-              </span>
-            </a>
-          </div>
-          <div className="cc">
-            <a className="cl" href={contact.linkedin} target="_blank" rel="noopener noreferrer">
-              <span className="ic">in</span>
-              <span>
-                <small>LinkedIn</small>
-                <b>{contact.linkedinLabel}</b>
-              </span>
-            </a>
-          </div>
+    <section className="end-contact" id="contact" aria-labelledby="contact-heading">
+      <div className="wrap end-contact-grid">
+        <div className="end-intro rv">
+          <div className="end-kicker"><span className="end-dash" /> Get in touch</div>
+          <h2 id="contact-heading">{title}<span>.</span></h2>
+          <p>{contact.text}</p>
+          <div className="end-status"><span aria-hidden="true" />{contact.available}</div>
         </div>
-
-        <div className="hand2 rv">{contact.handwritten}</div>
-        <div className="loc rv">{contact.location}</div>
+        <div className="end-details rv">
+          <ul className="end-links" aria-label="Contact details">
+            {links.map((link) => (
+              <li key={link.label} className="end-link-row">
+                <a href={link.href} target={link.external ? '_blank' : undefined} rel={link.external ? 'noopener noreferrer' : undefined}>
+                  <span className="end-link-text"><span className="end-label">{link.label}</span><span className="end-value">{link.value}</span></span>
+                  {!link.copy && <Arrow />}
+                </a>
+                {link.copy && <CopyButton text={link.value} />}
+              </li>
+            ))}
+          </ul>
+          <div className="end-location"><span className="end-label">Location</span><span>{contact.location}</span></div>
+        </div>
       </div>
     </section>
   )

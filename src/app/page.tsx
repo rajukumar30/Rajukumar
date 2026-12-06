@@ -7,7 +7,6 @@ import About from '@/components/About'
 import Drips from '@/components/Drips'
 import Process from '@/components/Process'
 import Work from '@/components/Work'
-import Marquee from '@/components/Marquee'
 import Contact from '@/components/Contact'
 import Footer from '@/components/Footer'
 
@@ -25,9 +24,10 @@ export default function Home() {
         <Process process={site.process} />
         <Work projects={site.projects} experience={site.experience} />
       </main>
-      <Marquee items={site.marquee} />
-      <Contact contact={site.contact} />
-      <Footer footer={site.footer} brand={site.brand.name} />
+      <footer className="site-end">
+        <Contact contact={site.contact} />
+        <Footer footer={site.footer} />
+      </footer>
     </>
   )
 }

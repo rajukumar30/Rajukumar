@@ -265,15 +265,17 @@
   ],
   "contact": {
     "available": "Available for new opportunities",
-    "title": "Let’s build\nsomething solid.",
-    "text": "Open to backend roles and interesting problems. Drop me a line and I’ll get back to you.",
+    "title": "Let’s connect.",
+    "text": "Open to backend engineering roles and interesting collaborations.",
     "email": "raajukumarr143@gmail.com",
     "phone": "+916909502635",
     "phoneDisplay": "+91 69095 02635",
     "linkedin": "https://linkedin.com/in/the-raju-kumar",
     "linkedinLabel": "the-raju-kumar",
     "handwritten": "Don’t be shy, say hi!",
-    "location": "Based in Bengaluru, India"
+    "location": "Based in Bengaluru, India",
+    "github": "https://github.com/rajukumar30",
+    "githubLabel": "rajukumar30"
   },
   "footer": {
     "tagline": "Java backend developer building fast, reliable services.",
@@ -295,7 +297,7 @@
         "href": "#contact"
       }
     ],
-    "bigText": "RAJU KUMAR",
-    "copyright": "© 2026 Raju Kumar. Built with care and a lot of coffee."
+    "bigText": "byraju.",
+    "copyright": "© 2026 Raju Kumar"
   }
 }
