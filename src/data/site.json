@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "Raju Kumar | Java Backend Developer",
-    "description": "Raju Kumar is a Java Backend Developer building Spring Boot services, REST APIs and microservices.",
+    "title": "Raju Kumar | Software Engineer",
+    "description": "Raju Kumar is a Software Engineer specializing in Java, Spring Boot, REST APIs and microservices.",
     "themeColor": "#0b0b0b",
     "favicon": "☕"
   },
@@ -38,7 +38,7 @@
   "hero": {
     "tag": "Portfolio of Raju Kumar",
     "titlePrefix": "Hi, I’m a",
-    "titleHighlight": "Java Backend Developer",
+    "titleHighlight": "Software Engineer",
     "lead": "I build reliable Spring Boot services, REST APIs and event-driven microservices, and I make slow systems fast. Currently shipping insurance-tech at Digit Insurance, Bengaluru.",
     "primaryCta": {
       "label": "View My Work",
@@ -53,7 +53,7 @@
       "pauseLabel": "Pause reel",
       "durationMs": 15200,
       "captions": [
-        "Hi, I’m Raju Kumar, a Java Backend Developer.",
+        "Hi, I’m Raju Kumar, a Software Engineer.",
         "I build Spring Boot services, REST APIs and event-driven microservices.",
         "I once cut a report from 10+ hours to under a second.",
         "Let’s build something solid together."
