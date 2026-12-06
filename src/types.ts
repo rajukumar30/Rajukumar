@@ -68,6 +68,7 @@ export interface SiteContent {
     linkedinLabel: string
     github: string
     githubLabel: string
+    instagram?: string
     handwritten: string
     location: string
   }

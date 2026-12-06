@@ -1,23 +1,31 @@
 import type { SiteContent } from '@/types'
 
-export default function Contact({ contact, footer }: { contact: SiteContent['contact']; footer: SiteContent['footer'] }) {
+export default function Contact({ contact }: { contact: SiteContent['contact'] }) {
   return (
-    <section className="end-contact wrap" id="contact" aria-label="Expertise, projects and availability">
-      <div className="end-group">
-        <h2 className="end-label">Expertise</h2>
-        <ul className="end-expertise">
-          {footer.expertise.map((item) => <li key={item}>{item}</li>)}
-        </ul>
+    <section className="end-contact wrap" id="contact" aria-label="Contact information">
+      <div className="end-phone-panel">
+        <a className="end-phone" href={`tel:${contact.phone}`} aria-label={`Call ${contact.phone}`}>
+          {contact.phoneDisplay}
+        </a>
       </div>
-      <div className="end-group">
-        <h2 className="end-label">Projects</h2>
-        <p className="end-lead">{footer.projectTitle}</p>
-        <a className="end-underlink" href="#work">{footer.projectLink}<span aria-hidden="true">↗</span></a>
-      </div>
-      <div className="end-group">
-        <h2 className="end-label">Status</h2>
-        <p className="end-lead end-available"><span aria-hidden="true" />{footer.statusTitle}</p>
-        <p className="end-location">{contact.location}</p>
+      <div className="end-contact-grid">
+        <div className="end-group">
+          <h2 className="end-label">Contact</h2>
+          <a className="end-email end-link" href={`mailto:${contact.email}`}>{contact.email}</a>
+        </div>
+        <div className="end-group">
+          <h2 className="end-label">Socials</h2>
+          <nav className="end-social" aria-label="Social profiles">
+            <a className="end-link" href={contact.linkedin} target="_blank" rel="noopener noreferrer">LinkedIn</a>
+            <a className="end-link" href={contact.github} target="_blank" rel="noopener noreferrer">GitHub</a>
+            {contact.instagram && <a className="end-link" href={contact.instagram} target="_blank" rel="noopener noreferrer">Instagram</a>}
+          </nav>
+        </div>
+        <div className="end-group">
+          <h2 className="end-label">Availability</h2>
+          <p className="end-available"><span aria-hidden="true" />{contact.available}</p>
+          <p className="end-location">{contact.location}</p>
+        </div>
       </div>
     </section>
   )

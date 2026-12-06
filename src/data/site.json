@@ -264,18 +264,19 @@
     "Microservices"
   ],
   "contact": {
-    "available": "Available for new opportunities",
+    "available": "Open to new opportunities",
     "title": "Let’s connect.",
     "text": "Open to backend engineering roles and interesting collaborations.",
     "email": "raajukumarr143@gmail.com",
     "phone": "+916909502635",
-    "phoneDisplay": "+91 69095 02635",
+    "phoneDisplay": "6909502635",
     "linkedin": "https://linkedin.com/in/the-raju-kumar",
     "linkedinLabel": "the-raju-kumar",
     "handwritten": "Don’t be shy, say hi!",
-    "location": "Based in Bengaluru, India",
+    "location": "Based in India · Open to relocation",
     "github": "https://github.com/rajukumar30",
-    "githubLabel": "rajukumar30"
+    "githubLabel": "rajukumar30",
+    "instagram": "https://www.instagram.com/byraju.dev/"
   },
   "footer": {
     "tagline": "Java backend developer building fast, reliable services.",
@@ -298,7 +299,7 @@
       }
     ],
     "bigText": "byraju.",
-    "copyright": "© 2026 Raju Kumar",
+    "copyright": "© 2026 Raju Kumar. All rights reserved.",
     "expertise": [
       "Java & Spring Boot",
       "REST APIs & microservices",
