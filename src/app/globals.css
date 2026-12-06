@@ -400,3 +400,8 @@ body.go .hero .ph::before{
 @media(prefers-reduced-motion:reduce){
   body.go .hero .ph::before{animation:none;transform:none}
 }
+
+/* Slightly taller header, with matching menu overlay and anchor offset. */
+:root{--nav-pad:20px;--nav-height:72px}
+header,.nh{min-height:calc(var(--nav-height) + env(safe-area-inset-top,0px));padding-top:calc(var(--nav-pad) + env(safe-area-inset-top,0px));padding-bottom:var(--nav-pad)}
+html{scroll-padding-top:calc(var(--nav-height) + 10px + env(safe-area-inset-top,0px))}
