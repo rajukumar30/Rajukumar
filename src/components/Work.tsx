@@ -33,7 +33,7 @@ export default function Work({ projects, experience }: { projects: SiteContent['
           ))}
         </div>
 
-        <div className="xp">
+        <div className="xp" id="experience">
           <span className="tag">{experience.tag}</span>
           <h2 className="rv">{experience.title}</h2>
           <div className="xl">

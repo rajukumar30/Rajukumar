@@ -341,13 +341,25 @@ nav.menu a.l{color:#000;font-size:clamp(28px,8.5vw,56px);line-height:1.62}
 .end-location{font-size:13px;color:var(--mute);line-height:1.6;margin-top:5px}
 .end-signature{display:grid;place-items:center;padding:clamp(22px,6vw,64px) 0 clamp(28px,6vw,66px);border-bottom:1px solid var(--line)}
 .end-wordmark{display:block;max-width:100%;border:0;background:none;padding:.06em .06em .12em .015em;color:var(--ink);font:900 clamp(66px,23vw,222px)/.9 'Outfit',sans-serif;letter-spacing:-.075em;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.end-brand-by{color:var(--ink)}
-.end-brand-name{color:var(--bg);-webkit-text-stroke:clamp(1px,.33vw,2.5px) var(--ink);paint-order:stroke fill;transition:color .35s ease}
-.end-brand-dot{color:var(--red)}
-.end-wordmark-filled .end-brand-name{color:var(--ink)}
-@media(hover:hover){.end-wordmark:hover .end-brand-name{color:var(--ink)}}
+.end-brand-by{color:#b5b5b5;transition:color .35s ease}
+.end-brand-name{color:var(--bg);-webkit-text-stroke:clamp(1px,.33vw,2.5px) #888;paint-order:stroke fill;transition:color .35s ease,-webkit-text-stroke-color .35s ease}
+.end-brand-dot{color:#cf251c;transition:color .35s ease}
+.end-wordmark-filled .end-brand-by,.end-wordmark:focus-visible .end-brand-by{color:var(--ink)}
+.end-wordmark-filled .end-brand-name,.end-wordmark:focus-visible .end-brand-name{-webkit-text-stroke-color:var(--ink)}
+.end-wordmark-filled .end-brand-dot,.end-wordmark:focus-visible .end-brand-dot{color:var(--red)}
+@media(hover:hover){.end-wordmark:hover .end-brand-by{color:var(--ink)}.end-wordmark:hover .end-brand-name{-webkit-text-stroke-color:var(--ink)}.end-wordmark:hover .end-brand-dot{color:var(--red)}}
 .end-credit{display:grid;gap:3px;padding-top:22px;font:400 11px/1.7 ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--mute);letter-spacing:.015em}
 .site-end :is(a,button):focus-visible{outline:2px solid var(--red);outline-offset:5px}
 @media(min-width:820px){.end-contact-grid{grid-template-columns:1.3fr .85fr 1.15fr;gap:clamp(24px,4vw,52px)}.end-social{gap:8px 16px}.end-wordmark{font-size:min(20vw,222px)}}
 @media(max-width:360px){.end-wordmark{font-size:clamp(52px,22vw,80px)}.end-social{gap:8px 17px}}
 @media(prefers-reduced-motion:reduce){.site-end *{transition:none!important}}
+
+/* Footer navigation and status precede the phone number. */
+.site-end .end-contact{padding-top:clamp(38px,6vw,76px)}
+.end-overview{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:clamp(20px,5vw,70px);padding-bottom:clamp(32px,5vw,58px);border-bottom:1px solid var(--line)}
+.end-explore{display:grid;justify-items:start;gap:7px;font:400 14px/1.6 'Space Grotesk',sans-serif}
+.end-overview .end-location{max-width:24ch}
+.end-overview .end-available{align-items:baseline}
+.end-overview .end-available>span{align-self:flex-start;margin-top:.55em}
+@media(min-width:820px){.end-overview,.end-contact-grid{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:clamp(36px,9vw,110px)}}
+@media(max-width:340px){.end-overview{gap:15px}.end-explore,.end-overview .end-available{font-size:13px}.end-overview .end-location{font-size:12px}}

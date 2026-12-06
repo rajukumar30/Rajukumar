@@ -282,20 +282,20 @@
     "tagline": "Java backend developer building fast, reliable services.",
     "links": [
       {
-        "label": "About",
+        "label": "About me",
         "href": "#about"
       },
       {
-        "label": "Process",
-        "href": "#process"
-      },
-      {
-        "label": "Work",
+        "label": "Selected works",
         "href": "#work"
       },
       {
-        "label": "Contact",
-        "href": "#contact"
+        "label": "Experience",
+        "href": "#experience"
+      },
+      {
+        "label": "Technical skills",
+        "href": "#skills"
       }
     ],
     "bigText": "byraju.",

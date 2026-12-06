@@ -1,8 +1,21 @@
 import type { SiteContent } from '@/types'
 
-export default function Contact({ contact }: { contact: SiteContent['contact'] }) {
+export default function Contact({ contact, links }: { contact: SiteContent['contact']; links: SiteContent['footer']['links'] }) {
   return (
     <section className="end-contact wrap" id="contact" aria-label="Contact information">
+      <div className="end-overview">
+        <div className="end-group">
+          <h2 className="end-label">Explore</h2>
+          <nav className="end-explore" aria-label="Footer navigation">
+            {links.map((link) => <a key={link.href} className="end-link" href={link.href}>{link.label}</a>)}
+          </nav>
+        </div>
+        <div className="end-group">
+          <h2 className="end-label">Status</h2>
+          <p className="end-available"><span aria-hidden="true" />{contact.available}</p>
+          <p className="end-location">{contact.location}</p>
+        </div>
+      </div>
       <div className="end-phone-panel">
         <a className="end-phone" href={`tel:${contact.phone}`} aria-label={`Call ${contact.phone}`}>
           {contact.phoneDisplay}
@@ -20,11 +33,6 @@ export default function Contact({ contact }: { contact: SiteContent['contact'] }
             <a className="end-link" href={contact.github} target="_blank" rel="noopener noreferrer">GitHub</a>
             {contact.instagram && <a className="end-link" href={contact.instagram} target="_blank" rel="noopener noreferrer">Instagram</a>}
           </nav>
-        </div>
-        <div className="end-group">
-          <h2 className="end-label">Availability</h2>
-          <p className="end-available"><span aria-hidden="true" />{contact.available}</p>
-          <p className="end-location">{contact.location}</p>
         </div>
       </div>
     </section>
