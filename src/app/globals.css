@@ -363,3 +363,9 @@ nav.menu a.l{color:#000;font-size:clamp(28px,8.5vw,56px);line-height:1.62}
 .end-overview .end-available>span{align-self:flex-start;margin-top:.55em}
 @media(min-width:820px){.end-overview,.end-contact-grid{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:clamp(36px,9vw,110px)}}
 @media(max-width:340px){.end-overview{gap:15px}.end-explore,.end-overview .end-available{font-size:13px}.end-overview .end-location{font-size:12px}}
+
+/* Mobile hero follows the current visible browser viewport, not its smallest
+   possible viewport. Keep natural content height on very short screens. */
+@media(max-width:819px){
+  .hero{min-height:100vh;min-height:100dvh}
+}
