@@ -1,0 +1,301 @@
+{
+  "meta": {
+    "title": "Raju Kumar | Java Backend Developer",
+    "description": "Raju Kumar is a Java Backend Developer building Spring Boot services, REST APIs and microservices.",
+    "themeColor": "#0b0b0b",
+    "favicon": "☕"
+  },
+  "brand": {
+    "name": "Raju Kumar",
+    "photo": "/images/raju.webp",
+    "photoAlt": "Portrait of Raju Kumar"
+  },
+  "menu": [
+    {
+      "label": "Home",
+      "href": "#top"
+    },
+    {
+      "label": "About",
+      "href": "#about"
+    },
+    {
+      "label": "Skills",
+      "href": "#skills"
+    },
+    {
+      "label": "Projects",
+      "href": "#work"
+    },
+    {
+      "label": "Contact",
+      "href": "#contact"
+    }
+  ],
+  "cta": {
+    "label": "Hire Me"
+  },
+  "hero": {
+    "tag": "Portfolio of Raju Kumar",
+    "titlePrefix": "Hi, I’m a",
+    "titleHighlight": "Java Backend Developer",
+    "lead": "I build reliable Spring Boot services, REST APIs and event-driven microservices, and I make slow systems fast. Currently shipping insurance-tech at Digit Insurance, Bengaluru.",
+    "primaryCta": {
+      "label": "View My Work",
+      "href": "#work"
+    },
+    "secondaryCta": {
+      "label": "Contact Me",
+      "href": "#contact"
+    },
+    "reel": {
+      "playLabel": "Play reel",
+      "pauseLabel": "Pause reel",
+      "durationMs": 15200,
+      "captions": [
+        "Hi, I’m Raju Kumar, a Java Backend Developer.",
+        "I build Spring Boot services, REST APIs and event-driven microservices.",
+        "I once cut a report from 10+ hours to under a second.",
+        "Let’s build something solid together."
+      ]
+    }
+  },
+  "about": {
+    "title": "Hello!",
+    "intro": "I’m **Raju Kumar**, a Java backend developer with 1.5 years of experience developing, maintaining and troubleshooting backend services with Java, Spring Boot, Hibernate/JPA and REST APIs.",
+    "paragraphs": [
+      "I enjoy performance work and production debugging: multithreading, SQL query optimization and root cause analysis. I use AI tools like Claude, GitHub Copilot and ChatGPT for coding, review and testing, and I always validate what they produce.",
+      "I hold a B.Tech in Computer Science and Engineering from NIT Mizoram (2021 to 2025)."
+    ],
+    "stats": [
+      {
+        "value": 1.5,
+        "decimals": 1,
+        "suffix": " yrs",
+        "label": "Professional experience"
+      },
+      {
+        "text": "10h → 1s",
+        "label": "Report generation time"
+      },
+      {
+        "value": 30,
+        "decimals": 0,
+        "suffix": "+",
+        "label": "REST APIs built"
+      },
+      {
+        "text": "11 → 21",
+        "label": "Java migration"
+      }
+    ],
+    "techTitle": "Core technologies",
+    "tech": [
+      {
+        "icon": "java",
+        "label": "Java"
+      },
+      {
+        "icon": "spring",
+        "label": "Spring"
+      },
+      {
+        "icon": "services",
+        "label": "Services"
+      },
+      {
+        "icon": "sql",
+        "label": "SQL"
+      },
+      {
+        "icon": "kafka",
+        "label": "Kafka"
+      },
+      {
+        "icon": "docker",
+        "label": "Docker"
+      }
+    ],
+    "also": "Also: Hibernate/JPA · Redis · MySQL · PostgreSQL · Jenkins · Kubernetes · AWS · Dynatrace · Spring Security + JWT · JUnit + Mockito"
+  },
+  "card": {
+    "label": "Developer Access Pass",
+    "role": "Raju Kumar // CORE",
+    "name": "RAJU KUMAR",
+    "title": "Java Backend Engineer",
+    "id": "ID: 0001-2026",
+    "hint": "↔ DRAG THE CARD"
+  },
+  "process": {
+    "pill": "How I work",
+    "title": "From requirement to production, one clean service at a time",
+    "subtitle": "A methodical, test-backed approach to building backends that stay fast and easy to maintain.",
+    "closing": "Ready to be delivered!",
+    "steps": [
+      {
+        "title": "Understand",
+        "text": "Break down the business flow, such as GST, TDS or advance payments, and agree the API contract before writing code."
+      },
+      {
+        "title": "Design",
+        "text": "Model entities, schemas and service boundaries; plan security with Spring Security and JWT."
+      },
+      {
+        "title": "Build & Test",
+        "text": "Implement in Spring Boot and JPA, covered with JUnit and Mockito unit and integration tests."
+      },
+      {
+        "title": "Optimize",
+        "text": "Profile, tune SQL, add multithreading and caching, then verify with monitoring."
+      },
+      {
+        "title": "Ship",
+        "text": "Containerize with Docker and deploy through Jenkins CI/CD and Kubernetes, then watch and debug in production."
+      }
+    ]
+  },
+  "projects": {
+    "tag": "Portfolio Projects",
+    "title": "Selected Works",
+    "tagline": "Always building, always learning.",
+    "items": [
+      {
+        "art": "performance",
+        "label": "PERFORMANCE",
+        "title": "Report Generation Overhaul",
+        "text": "Rebuilt a slow reporting workflow with Java multithreading and SQL query optimization, cutting generation time from 10+ hours to under a second.",
+        "tags": [
+          "Java",
+          "Multithreading",
+          "SQL",
+          "JPA"
+        ],
+        "footerLeft": "DIGIT INSURANCE",
+        "footerRight": "2025 – NOW"
+      },
+      {
+        "art": "invoice",
+        "label": "FINTECH WORKFLOWS",
+        "title": "Partner Onboarding & Invoicing",
+        "text": "Partner Onboarding plus Purchase Order and Invoice Management, covering GST, TDS and advance payment workflows through REST APIs.",
+        "tags": [
+          "Spring Boot",
+          "REST",
+          "MySQL",
+          "JUnit"
+        ],
+        "footerLeft": "DIGIT INSURANCE",
+        "footerRight": "2025 – NOW"
+      },
+      {
+        "art": "migration",
+        "label": "PLATFORM UPGRADE",
+        "title": "Java 11 → Java 21 Migration",
+        "text": "Helped upgrade the platform, resolving compatibility issues and validating application behavior.",
+        "tags": [
+          "Java 21",
+          "Maven",
+          "CI/CD"
+        ],
+        "footerLeft": "DIGIT INSURANCE",
+        "footerRight": "2025 – NOW"
+      },
+      {
+        "art": "microservices",
+        "label": "MICROSERVICES",
+        "title": "TrackWise",
+        "text": "Event-driven microservices platform: 5 services, 30+ REST APIs, JWT authentication, Kafka messaging and Swagger/OpenAPI docs.",
+        "tags": [
+          "Java 17",
+          "Spring Cloud",
+          "Kafka",
+          "MySQL",
+          "Docker",
+          "JWT"
+        ],
+        "footerLeft": "TEAM PROJECT",
+        "footerRight": "MAY – JUL 2025"
+      }
+    ]
+  },
+  "experience": {
+    "tag": "Journey",
+    "title": "Experience & Education",
+    "items": [
+      {
+        "period": "Jul 2025 – Present · Bengaluru",
+        "title": "Software Engineer",
+        "org": "Digit Insurance",
+        "current": true,
+        "bullets": [
+          "Cut a report workflow from 10+ hours to under 1 second with multithreading and SQL tuning",
+          "Built Partner Onboarding and Purchase Order and Invoice features with GST, TDS and advance payments",
+          "Helped migrate the platform from Java 11 to Java 21"
+        ],
+        "tags": [
+          "Spring Boot",
+          "JPA",
+          "Kafka",
+          "Docker",
+          "Jenkins"
+        ]
+      },
+      {
+        "period": "May 2024 – Jul 2024 · Shillong",
+        "title": "Cyber Crime Wing Intern",
+        "org": "Meghalaya Police",
+        "bullets": [
+          "Assisted with technical investigations and security documentation",
+          "Wrote Python-based automation"
+        ]
+      },
+      {
+        "period": "2021 – 2025 · Mizoram",
+        "title": "B.Tech, Computer Science and Engineering",
+        "org": "NIT Mizoram"
+      }
+    ]
+  },
+  "marquee": [
+    "Let’s talk",
+    "Open to work",
+    "Java",
+    "Spring Boot",
+    "Microservices"
+  ],
+  "contact": {
+    "available": "Available for new opportunities",
+    "title": "Let’s build\nsomething solid.",
+    "text": "Open to backend roles and interesting problems. Drop me a line and I’ll get back to you.",
+    "email": "raajukumarr143@gmail.com",
+    "phone": "+916909502635",
+    "phoneDisplay": "+91 69095 02635",
+    "linkedin": "https://linkedin.com/in/the-raju-kumar",
+    "linkedinLabel": "the-raju-kumar",
+    "handwritten": "Don’t be shy, say hi!",
+    "location": "Based in Bengaluru, India"
+  },
+  "footer": {
+    "tagline": "Java backend developer building fast, reliable services.",
+    "links": [
+      {
+        "label": "About",
+        "href": "#about"
+      },
+      {
+        "label": "Process",
+        "href": "#process"
+      },
+      {
+        "label": "Work",
+        "href": "#work"
+      },
+      {
+        "label": "Contact",
+        "href": "#contact"
+      }
+    ],
+    "bigText": "RAJU KUMAR",
+    "copyright": "© 2026 Raju Kumar. Built with care and a lot of coffee."
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "colors": {
+    "primary": "#ff2a1f",
+    "background": "#0b0b0b",
+    "text": "#ffffff",
+    "muted": "#a8a8a8",
+    "card": "#161616",
+    "line": "#2a2a2a"
+  },
+  "paper": {
+    "light": {
+      "background": "#ffffff",
+      "text": "#111111",
+      "muted": "#555555"
+    },
+    "dark": {
+      "background": "#121212",
+      "text": "#f3f3f3",
+      "muted": "#aaaaaa"
+    }
+  }
+}
