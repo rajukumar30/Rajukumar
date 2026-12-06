@@ -23,19 +23,8 @@ export default function Hero({ hero, photoAlt }: { hero: SiteContent['hero']; ph
   const lastTick = useRef(0)
   const raf = useRef(0)
   const ring = useRef<SVGCircleElement>(null)
-  const photo = useRef<HTMLDivElement>(null)
-
-  // Gentle parallax on the portrait
-  useEffect(() => {
-    const onScroll = () => {
-      if (window.scrollY < window.innerHeight) photo.current?.style.setProperty('--py', `${window.scrollY * 0.1}px`)
-    }
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => {
-      window.removeEventListener('scroll', onScroll)
-      cancelAnimationFrame(raf.current)
-    }
-  }, [])
+  // Cancel the reel's animation frame when leaving the page.
+  useEffect(() => () => cancelAnimationFrame(raf.current), [])
 
   const stop = (finished: boolean) => {
     cancelAnimationFrame(raf.current)
@@ -71,7 +60,7 @@ export default function Hero({ hero, photoAlt }: { hero: SiteContent['hero']; ph
   return (
     <section className={`hero${active ? ' pl' : ''}`} id="top">
       <div className="bk" />
-      <div className="ph" ref={photo} role="img" aria-label={photoAlt} />
+      <div className="ph" role="img" aria-label={photoAlt} />
       <div className="shade" />
       <div className="hc">
         <span className="tag hr">{hero.tag}</span>

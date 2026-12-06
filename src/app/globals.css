@@ -117,7 +117,7 @@ body.go .wd>span{transform:none}
 .hr{opacity:0;transform:translateY(24px);transition:opacity .8s,transform .8s;transition-delay:calc(.5s + var(--i,0)*120ms)}
 body.go .hr{opacity:1;transform:none}
 .hero{display:flex;flex-direction:column;padding:0;min-height:max(100svh,780px);background:radial-gradient(ellipse 95% 62% at 50% 40%,color-mix(in srgb,var(--red) 85%,#000),color-mix(in srgb,var(--red) 43%,#000) 62%,var(--bg) 100%)}
-.hero .ph{position:absolute;left:50%;bottom:-6vh;width:min(138vw,800px);filter:brightness(.78) contrast(1.06);aspect-ratio:900/894;transform:translate(-50%,var(--py,0px));background:var(--photo) 50% 100%/contain no-repeat;opacity:0;transition:opacity 1.4s .4s}
+.hero .ph{position:absolute;left:50%;bottom:-6vh;width:min(138vw,800px);filter:brightness(.78) contrast(1.06);aspect-ratio:900/894;transform:translateX(-50%);background:var(--photo) 50% 100%/contain no-repeat;opacity:0;transition:opacity 1.4s .4s}
 body.go .hero .ph{opacity:1}
 .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,8,8,.94) 0%,rgba(8,8,8,.86) 34%,rgba(8,8,8,.55) 52%,rgba(8,8,8,.12) 66%,rgba(8,8,8,.35) 82%,var(--bg) 100%)}
 .hc{position:relative;z-index:2;flex:1;display:flex;flex-direction:column;padding:calc(120px + env(safe-area-inset-top,0px)) 22px 24px}
@@ -127,7 +127,7 @@ body.go .hero .ph{opacity:1}
 .scr i{display:grid;place-items:center;width:72px;height:72px;margin:0 auto 12px;border-radius:50%;background:#1c1c1ccc;border:2px solid #ffffff30;font:normal 26px 'Space Grotesk';color:#fff;animation:bob 2s ease-in-out infinite}
 @keyframes bob{50%{transform:translateY(8px)}}
 .sec{background:var(--bg);padding:8px 0 44px}.sec .stats{margin-top:0}
-@media(min-width:820px){.hero .ph{left:auto;right:-3vw;width:min(62vw,900px);filter:brightness(.9);transform:translate(0,var(--py,0px))}
+@media(min-width:820px){.hero .ph{left:auto;right:-3vw;width:min(62vw,900px);filter:brightness(.9);transform:none}
 .shade{background:linear-gradient(90deg,var(--bg) 0%,rgba(11,11,11,.6) 38%,rgba(11,11,11,.05) 68%),linear-gradient(180deg,transparent 70%,var(--bg) 100%)}
 .hc{justify-content:center;max-width:1100px;margin:0 auto;width:100%;padding-left:22px;padding-right:22px}.hc>*{max-width:560px}.hc .btns{margin-top:0}.scr{position:absolute;left:0;right:0;bottom:0;margin-left:auto;margin-right:auto;width:max-content}}
 .av{background:var(--photo) 42% 0/210% auto no-repeat,linear-gradient(135deg,var(--red),color-mix(in srgb,var(--red) 48%,#000))}
@@ -364,21 +364,30 @@ nav.menu a.l{color:#000;font-size:clamp(28px,8.5vw,56px);line-height:1.62}
 @media(min-width:820px){.end-overview,.end-contact-grid{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:clamp(36px,9vw,110px)}}
 @media(max-width:340px){.end-overview{gap:15px}.end-explore,.end-overview .end-available{font-size:13px}.end-overview .end-location{font-size:12px}}
 
-/* Mobile hero follows the current visible browser viewport, not its smallest
-   possible viewport. Keep natural content height on very short screens. */
+/* Stable mobile hero: reserve the browser-toolbar difference in the
+   content and reel layout so expanding/collapsing chrome cannot resize
+   the hero or make the portrait jump. Keep natural content height. */
 @media(max-width:819px){
-  .hero{min-height:100vh;min-height:100dvh}
+  .hero{min-height:100vh;min-height:100lvh}
+  .hero .ph{bottom:-6vh;bottom:-6svh}
+  .scr{margin-bottom:calc(26px + env(safe-area-inset-bottom,0px))}
+}
+@supports (height:100lvh) and (height:100svh){
+  @media(max-width:819px){
+    .hero{--toolbar-space:max(0px,calc(100lvh - 100svh))}
+    .hero .scr{margin-bottom:calc(26px + env(safe-area-inset-bottom,0px) + var(--toolbar-space))}
+  }
 }
 
-/* Portrait breathing motion. Keep the scroll-parallax transform on .ph
-   and animate its image layer independently so the effects never compete. */
+/* Portrait remains fixed to the hero; only its image layer gently zooms.
+   A bottom-centered origin keeps the lower edge from drifting. */
 .hero .ph{background:none}
 .hero .ph::before{
   content:"";
   position:absolute;
   inset:0;
   background:var(--photo) 50% 100%/contain no-repeat;
-  transform-origin:50% 70%;
+  transform-origin:50% 100%;
   pointer-events:none;
 }
 body.go .hero .ph::before{
