@@ -369,3 +369,25 @@ nav.menu a.l{color:#000;font-size:clamp(28px,8.5vw,56px);line-height:1.62}
 @media(max-width:819px){
   .hero{min-height:100vh;min-height:100dvh}
 }
+
+/* Portrait breathing motion. Keep the scroll-parallax transform on .ph
+   and animate its image layer independently so the effects never compete. */
+.hero .ph{background:none}
+.hero .ph::before{
+  content:"";
+  position:absolute;
+  inset:0;
+  background:var(--photo) 50% 100%/contain no-repeat;
+  transform-origin:50% 70%;
+  pointer-events:none;
+}
+body.go .hero .ph::before{
+  animation:portrait-breathe 8s ease-in-out infinite;
+}
+@keyframes portrait-breathe{
+  0%,100%{transform:scale(1)}
+  50%{transform:scale(1.05)}
+}
+@media(prefers-reduced-motion:reduce){
+  body.go .hero .ph::before{animation:none;transform:none}
+}
