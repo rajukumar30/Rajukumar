@@ -298,6 +298,15 @@
       }
     ],
     "bigText": "byraju.",
-    "copyright": "© 2026 Raju Kumar"
+    "copyright": "© 2026 Raju Kumar",
+    "expertise": [
+      "Java & Spring Boot",
+      "REST APIs & microservices",
+      "Event-driven systems",
+      "Database & performance"
+    ],
+    "projectTitle": "Selected works & case studies",
+    "projectLink": "View projects",
+    "statusTitle": "Open to new opportunities"
   }
 }

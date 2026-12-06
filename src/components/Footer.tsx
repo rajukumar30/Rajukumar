@@ -1,21 +1,26 @@
 import type { SiteContent } from '@/types'
+import CopyButton from './CopyButton'
 
-export default function Footer({ footer }: { footer: SiteContent['footer'] }) {
+export default function Footer({ footer, contact }: { footer: SiteContent['footer']; contact: SiteContent['contact'] }) {
   return (
     <div className="end-footer wrap">
-      <div className="end-wordmark rv" aria-hidden="true"><span>{footer.bigText.replace(/\.$/, '')}<i>.</i></span></div>
+      <div className="end-signature" aria-hidden="true">
+        <span className="end-signature-text">{footer.bigText}</span>
+      </div>
       <div className="end-bottom">
         <div className="end-credit">
-          <span>{footer.copyright}</span>
-          <span>Built with Next.js &amp; TypeScript.</span>
+          <p>{footer.copyright}. All rights reserved.</p>
+          <p>Built with Next.js &amp; TypeScript.</p>
         </div>
-        <nav className="end-nav" aria-label="Footer">
-          {footer.links.map((link) => <a key={link.href} href={link.href}>{link.label}</a>)}
-        </nav>
-        <a href="#top" className="end-top" aria-label="Back to top">
-          <span>Back to top</span>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7" strokeLinecap="round" strokeLinejoin="round" /></svg>
-        </a>
+        <div className="end-reach">
+          <div className="end-mail"><a href={`mailto:${contact.email}`}>{contact.email}</a><CopyButton text={contact.email} /></div>
+          <a className="end-phone" href={`tel:${contact.phone}`}>{contact.phoneDisplay}</a>
+          <nav className="end-social" aria-label="Social profiles">
+            <a href={contact.linkedin} target="_blank" rel="noopener noreferrer">LinkedIn <span aria-hidden="true">↗</span></a>
+            <a href={contact.github} target="_blank" rel="noopener noreferrer">GitHub <span aria-hidden="true">↗</span></a>
+          </nav>
+        </div>
+        <a href="#top" className="end-top" aria-label="Back to top">Back to top <span aria-hidden="true">↑</span></a>
       </div>
     </div>
   )

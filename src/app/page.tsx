@@ -25,8 +25,8 @@ export default function Home() {
         <Work projects={site.projects} experience={site.experience} />
       </main>
       <footer className="site-end">
-        <Contact contact={site.contact} />
-        <Footer footer={site.footer} />
+        <Contact contact={site.contact} footer={site.footer} />
+        <Footer footer={site.footer} contact={site.contact} />
       </footer>
     </>
   )

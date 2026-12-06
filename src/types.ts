@@ -71,7 +71,7 @@ export interface SiteContent {
     handwritten: string
     location: string
   }
-  footer: { tagline: string; links: Link[]; bigText: string; copyright: string }
+  footer: { tagline: string; links: Link[]; bigText: string; copyright: string; expertise: string[]; projectTitle: string; projectLink: string; statusTitle: string }
 }
 
 export interface ThemeConfig {
