@@ -664,14 +664,14 @@ html{scroll-padding-top:calc(var(--nav-height) + 10px + env(safe-area-inset-top,
   .about .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
   .about .stat{padding:18px 20px}
   .about .tech{margin-top:42px}
-  .proc{padding:65px 0 96px;background-image:none}
+  .proc{padding:65px 0 96px;background-image:linear-gradient(color-mix(in srgb,var(--paper-ink) 11%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--paper-ink) 11%,transparent) 1px,transparent 1px);background-size:34px 34px}
   .proc h2{max-width:780px;margin:0 auto 22px;font-size:clamp(36px,4.3vw,57px);line-height:1.12}
   .proc .sub{max-width:600px;margin-bottom:64px;font-size:16px}
   .proc .tl{max-width:960px;padding:0 0 32px;isolation:isolate}
   .proc .tl::before,.proc .tl .fill{display:none}
-  .process-curve{display:block;position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:0;fill:none;stroke-width:2;stroke-linecap:round}
-  .curve-track{stroke:color-mix(in srgb,var(--red) 20%,var(--paper))}
-  .curve-progress{stroke:var(--red)}
+  .process-curve{display:block;position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:0;fill:none}
+  .curve-track{stroke:color-mix(in srgb,var(--paper-ink) 43%,var(--paper));stroke-width:6;stroke-dasharray:12 12;stroke-linecap:butt}
+  .curve-progress{stroke:var(--red);stroke-width:8;stroke-linecap:round;filter:drop-shadow(0 0 5px color-mix(in srgb,var(--red) 28%,transparent))}
   .proc .step{width:39%;max-width:390px;min-height:215px;padding:30px 32px 32px;margin:0 0 70px auto;border-radius:22px;translate:none;rotate:calc(var(--r,-2deg)*.55);box-shadow:0 22px 45px color-mix(in srgb,var(--red) 20%,transparent)}
   .proc .step:nth-of-type(odd){margin-right:auto;margin-left:0}
   .proc .step:last-of-type{margin-bottom:0}
