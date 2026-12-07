@@ -105,7 +105,7 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
         io.disconnect()
         setShown(true)
         if (reducedMotion.matches) finishAttachment()
-        else kick = window.setTimeout(finishAttachment, 1970)
+        else kick = window.setTimeout(finishAttachment, 1700)
       },
       { threshold: 0, rootMargin: '-76px 0px -22% 0px' },
     )
