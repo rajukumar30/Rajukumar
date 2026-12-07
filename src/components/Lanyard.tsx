@@ -346,7 +346,9 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
       const slack = Math.sqrt(Math.max(0, restY * restY - chord * chord))
       const spread = slack * .23
       const sag = slack * .66
-      const side = x <= 0 ? 1 : -1
+      // Keep the loop on one side as the badge crosses the centerline.
+      // Flipping sides mid-fall would make the slack cable snap visually.
+      const side = 1
       const c1x = center + x / 3 + spread * side
       const c2x = center + x * 2 / 3 - spread * side
       const c1y = endY / 3 + sag
@@ -363,10 +365,18 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
         return
       }
       const length = ring.offsetTop + ring.offsetHeight / 2
-      const initialY = -length + 12
       const initialX = -Math.min(48, length * .28)
+      // Start the entire badge above the clipped About section, including
+      // its bottom edge and the extra height introduced by its initial tilt.
+      // Using only the wire length leaves the whole badge visible at launch.
+      const sectionTop = strap.closest('.about')?.getBoundingClientRect().top
+        ?? strap.getBoundingClientRect().top
+      const badgeBottom = unit.getBoundingClientRect().bottom
+      const tiltClearance = Math.ceil(unit.offsetWidth * Math.sin(13 * Math.PI / 180)) + 24
+      const initialY = Math.min(-length - unit.offsetHeight - tiltClearance,
+        sectionTop - badgeBottom - tiltClearance)
       const startedAt = performance.now()
-      const dropMs = 450
+      const dropMs = 700
       // Recoil keyframes continue from the same connected cable endpoint.
       // The first rebound is strongest; later oscillations rapidly decay.
       const rebound = [
@@ -385,7 +395,8 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
         const elapsed = now - startedAt
         if (elapsed < dropMs) {
           const t = clamp(elapsed / dropMs, 0, 1)
-          const fall = t * t
+          // Accelerate into view, then let the loose cable unfold visibly.
+          const fall = Math.pow(t, 1.6)
           drawEntrance(initialX + (10 - initialX) * ease(t), initialY * (1 - fall), -13 + 16 * ease(t))
         } else {
           const t = elapsed - dropMs
