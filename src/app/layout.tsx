@@ -42,11 +42,10 @@ const RESET_HOME_RELOAD = `(() => {
 
 export function generateMetadata(): Metadata {
   const { meta } = getSite()
-  const icon = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>${meta.favicon}</text></svg>`
   return {
     title: meta.title,
     description: meta.description,
-    icons: { icon: `data:image/svg+xml,${encodeURIComponent(icon)}` },
+    icons: { icon: [{ url: meta.favicon, type: 'image/svg+xml', sizes: 'any' }] },
     openGraph: { title: meta.title, description: meta.description, type: 'website' },
   }
 }
