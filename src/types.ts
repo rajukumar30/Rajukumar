@@ -5,6 +5,7 @@ export interface Stat {
   value?: number
   /** Optional ISO date for a live elapsed-years statistic. */
   since?: string
+  sinceUnit?: "years" | "months"
   decimals?: number
   suffix?: string
   text?: string

@@ -69,24 +69,26 @@
     ],
     "stats": [
       {
-        "value": 1.4,
-        "decimals": 1,
-        "suffix": " yrs",
+        "value": 17,
+        "decimals": 0,
+        "suffix": "+ Months",
         "since": "2025-07-10",
+        "sinceUnit": "months",
         "label": "Professional experience"
       },
       {
         "value": 99,
         "suffix": "%+",
-        "label": "Report time reduction"
+        "label": "Performance optimization"
       },
       {
-        "value": 20,
-        "label": "Projects showcased"
+        "value": 30,
+        "suffix": "+",
+        "label": "Projects developed"
       },
       {
-        "text": "Kafka",
-        "label": "Event-driven systems"
+        "text": "0 → 1",
+        "label": "Building products from scratch"
       }
     ],
     "techTitle": "Core technologies",

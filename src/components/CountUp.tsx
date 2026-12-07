@@ -3,12 +3,12 @@
 import { useEffect, useRef } from 'react'
 
 /** Counts from 0 to `value` the first time it is visible. Server-renders the final value. */
-export default function CountUp({ value, decimals = 0, since }: { value: number; decimals?: number; since?: string }) {
+export default function CountUp({ value, decimals = 0, since, sinceUnit = "years" }: { value: number; decimals?: number; since?: string; sinceUnit?: "years" | "months" }) {
   const ref = useRef<HTMLSpanElement>(null)
   useEffect(() => {
     const el = ref.current!
     const start = since ? Date.parse(since) : NaN
-    const target = Number.isFinite(start) ? Math.max(0, (Date.now() - start) / (365.2425 * 86400000)) : value
+    const target = Number.isFinite(start) ? Math.max(0, (Date.now() - start) / ((sinceUnit === "months" ? 365.2425 / 12 : 365.2425) * 86400000)) : value
     el.textContent = target.toFixed(decimals)
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     let raf = 0
@@ -31,6 +31,6 @@ export default function CountUp({ value, decimals = 0, since }: { value: number;
       io.disconnect()
       cancelAnimationFrame(raf)
     }
-  }, [value, decimals, since])
+  }, [value, decimals, since, sinceUnit])
   return <span ref={ref}>{value.toFixed(decimals)}</span>
 }

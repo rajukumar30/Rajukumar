@@ -38,7 +38,7 @@ export default function About({ about, card }: { about: SiteContent['about']; ca
                 <b>
                   {s.value !== undefined ? (
                     <>
-                      <CountUp value={s.value} decimals={s.decimals} since={s.since} />
+                      <CountUp value={s.value} decimals={s.decimals} since={s.since} sinceUnit={s.sinceUnit} />
                       {s.suffix}
                     </>
                   ) : (
