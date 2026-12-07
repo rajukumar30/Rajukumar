@@ -867,6 +867,6 @@ html.lanyard-drag-active body{-webkit-user-select:none;user-select:none}
 
 /* The ID badge repeats the preloader's compact signature: solid "by",
    outlined "raju" and a red dot, using the same Outfit weight and spacing. */
-.id2 .card-brand{display:flex;justify-content:center;align-items:baseline;font:800 25px/1.2 'Outfit',sans-serif;letter-spacing:-.075em;color:#fff;margin:5px 0 14px;white-space:nowrap}
-.id2 .card-brand-name{color:transparent;-webkit-text-stroke:.8px #fff}
+.id2 .card-brand{display:flex;justify-content:center;align-items:baseline;font:800 32px/1.2 'Outfit',sans-serif;letter-spacing:-.075em;color:#fff;margin:5px 0 14px;white-space:nowrap}
+.id2 .card-brand-name{color:transparent;-webkit-text-stroke:1px #fff}
 .id2 .card-brand-dot{display:inline-block;width:.115em;height:.115em;margin-left:.055em;border-radius:50%;background:var(--red);flex:none}
