@@ -1,6 +1,10 @@
 import type { SiteContent } from '@/types'
 
 export default function Contact({ contact, links }: { contact: SiteContent['contact']; links: SiteContent['footer']['links'] }) {
+  const whatsappNumber = contact.phone.replace(/\D/g, '')
+  const whatsappMessage = encodeURIComponent('Hi Raju, I came across your portfolio at byraju.in and would like to connect with you.')
+  const whatsappHref = `https://wa.me/${whatsappNumber}?text=${whatsappMessage}`
+
   return (
     <section className="end-contact wrap" id="contact" aria-label="Contact information">
       <div className="end-overview">
@@ -32,6 +36,7 @@ export default function Contact({ contact, links }: { contact: SiteContent['cont
             <a className="end-link" href={contact.linkedin} target="_blank" rel="noopener noreferrer">LinkedIn</a>
             <a className="end-link" href={contact.github} target="_blank" rel="noopener noreferrer">GitHub</a>
             {contact.instagram && <a className="end-link" href={contact.instagram} target="_blank" rel="noopener noreferrer">Instagram</a>}
+            {whatsappNumber && <a className="end-link" href={whatsappHref} target="_blank" rel="noopener noreferrer">WhatsApp</a>}
           </nav>
         </div>
       </div>
