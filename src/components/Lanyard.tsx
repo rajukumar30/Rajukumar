@@ -3,10 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { SiteContent } from '@/types'
 
-/**
- * The hanging ID card. Falls into place on first approach, swings like a pendulum and can be
- * dragged. The card itself lags slightly behind the strap for a looser feel.
- */
+/** A single flexible cable with a permanently attached badge. */
 export default function Lanyard({ card }: { card: SiteContent['card'] }) {
   const wrap = useRef<HTMLDivElement>(null)
   const swing = useRef<HTMLDivElement>(null)
@@ -16,451 +13,269 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
   const [ready, setReady] = useState(false)
 
   useEffect(() => {
+    const root = wrap.current!
     const strap = swing.current!
     const cardEl = plate.current!
     const unit = cardEl.parentElement!
-    const wire = strap.querySelector<HTMLElement>('.strap')!
     const ring = strap.querySelector<HTMLElement>('.ring2')!
-    const introCable = strap.querySelector<SVGPathElement>('.lanyard-intro-cable path')!
-    const pivot = strap.parentElement!
-    const header = document.querySelector<HTMLElement>('header')
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
-    const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n))
-    let angle = 0, vel = 0, pull = 0, pullVel = 0
-    let cardAngle = 0, cardVel = 0
-    let releaseEnergy = 0, longReturn = false
-    let dragging = false, running = false, attached = false, arrivalSwing = false
-    let raf = 0, introRaf = 0, lastFrame = 0, lastMove = 0
-    let pointerId: number | null = null
-    let startX = 0, startY = 0, startAnchorY = 0
-    let gripX = 0, gripY = 0, restRadius = 150
-    let axis: 'pending' | 'vertical' | 'horizontal' | 'free' = 'pending'
-    let pivotX = 0, pivotY = 0, maxPull = 96, wireLength = 150
-    let pointerX = 0, pointerY = 0
-    let flight: HTMLDivElement | null = null
-    let flightSwing: HTMLDivElement | null = null
-    let flightCard: HTMLElement | null = null
-    let flightWidth = 0
-    let camera: { from: number; home: number; initialReach: number; expected: number } | null = null
+    const cable = strap.querySelector<SVGPathElement>('.lanyard-intro-cable path')!
+    const section = root.closest<HTMLElement>('.about') ?? root
+    const hint = root.querySelector<HTMLElement>('.dh')!
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n))
+    let x = 0, y = 0, tilt = 0, vx = 0, vy = 0, vr = 0
+    let length = 1, center = 0, raf = 0, intro = 0, last = 0
+    let entered = false, attached = false, pointer: number | null = null
+    let startX = 0, startY = 0, gripX = 0, gripY = 0, moveAt = 0
+    let minX = 0, maxX = 0, minY = 0, maxY = 0
+    let scrollAt = 0
 
-    const refreshAnchor = () => {
-      const r = pivot.getBoundingClientRect()
-      pivotX = r.left + r.width / 2
-      pivotY = r.top
+    const measure = () => {
+      center = strap.clientWidth / 2
+      length = Math.max(1, ring.offsetTop + ring.offsetHeight / 2)
+      const s = strap.getBoundingClientRect()
+      const bounds = section.getBoundingClientRect()
+      const mid = s.left + center
+      const half = unit.offsetWidth / 2
+      // Reserve room for the badge's slight rotation and shadow; never
+      // allow the card to travel into the adjacent text or other sections.
+      const clearance = 12
+      const column = root.getBoundingClientRect()
+      const left = Math.max(8, bounds.left + 8, column.left - 20)
+      const right = Math.min(window.innerWidth - 8, bounds.right - 8, column.right + 20)
+      minX = Math.min(0, Math.max(-length * .48, left + half + clearance - mid))
+      maxX = Math.max(0, Math.min(length * .48, right - half - clearance - mid))
+      minY = -Math.min(62, length * .39)
+      maxY = Math.max(0, Math.min(18, bounds.bottom - s.top - unit.offsetTop - unit.offsetHeight - 24,
+        hint.getBoundingClientRect().top - (s.top + unit.offsetTop + unit.offsetHeight) - 12))
     }
-    // A viewport overlay escapes the About section's overflow clipping.
-    // Keep the original DOM in place for layout and pointer capture.
-    const beginFlight = () => {
-      if (flight) return
-      flightWidth = strap.offsetWidth
-      flight = document.createElement('div')
-      flight.className = 'lanyard-attachment in attached lanyard-flight'
-      flight.setAttribute('aria-hidden', 'true')
-      flight.setAttribute('inert', '')
-      flight.style.setProperty('--strap-px', String(wireLength))
-      const clipBelowHeader = () => flight?.style.setProperty('--lanyard-nav-bottom', `${Math.max(0, header?.getBoundingClientRect().bottom ?? 0)}px`)
-      if (header) clipBelowHeader()
-      flightSwing = strap.cloneNode(true) as HTMLDivElement
-      flightSwing.style.width = flightWidth + 'px'
-      flightCard = flightSwing.querySelector<HTMLElement>('.id2')
-      if (flightCard) flightCard.style.width = cardEl.offsetWidth + 'px'
-      flight.appendChild(flightSwing)
-      document.body.appendChild(flight)
-      strap.classList.add('lanyard-travel-source')
-    }
-    const endFlight = () => {
-      flight?.remove()
-      flight = flightSwing = flightCard = null
-      strap.classList.remove('lanyard-travel-source')
-    }
+
+    // Solve a cubic's sag from its arc length instead of stretching a
+    // rectangle. The same path is visible during entry, drag and rebound.
     const render = () => {
-      const rotation = `rotate(${angle}deg)`
-      const extension = `${pull}px`
-      const scale = String(1 + pull / wireLength)
-      const tilt = `rotate(${cardAngle}deg)`
-      strap.style.transform = rotation
-      strap.style.setProperty('--lanyard-pull', extension)
-      strap.style.setProperty('--lanyard-scale', scale)
-      cardEl.style.transform = tilt
-      if (flightSwing) {
-        if (header) flight?.style.setProperty('--lanyard-nav-bottom', `${Math.max(0, header.getBoundingClientRect().bottom)}px`)
-        flightSwing.style.left = (pivotX - flightWidth / 2) + 'px'
-        flightSwing.style.top = pivotY + 'px'
-        flightSwing.style.transform = rotation
-        flightSwing.style.setProperty('--lanyard-pull', extension)
-        flightSwing.style.setProperty('--lanyard-scale', scale)
-        if (flightCard) flightCard.style.transform = tilt
+      const ex = x, ey = length + y
+      const chord = Math.hypot(ex, ey)
+      const target = Math.max(length, chord)
+      const slack = Math.sqrt(Math.max(0, target * target - chord * chord))
+      const spread = slack * .20
+      const curve = (sag: number) => {
+        const ax = ex / 3 + spread
+        const ay = ey / 3 + sag
+        const bx = ex * 2 / 3 + spread * .20
+        const by = ey * 2 / 3 + sag
+        return [ax, ay, bx, by]
       }
-    }
-    // Work in Cartesian coordinates at the attachment, not the pointer's
-    // angle to the anchor. Grabbing off-centre or scrolling no longer
-    // converts a straight vertical gesture into unintended rotation.
-    const followPointer = (now: number) => {
-      const dx = pointerX - startX
-      const dy = pointerY - startY + startAnchorY - pivotY
-      const ax = Math.abs(dx), ay = Math.abs(dy)
-      const tolerance = 12
-      const beyond = (n: number, deadzone: number) => Math.sign(n) * Math.max(0, Math.abs(n) - deadzone)
-      if (axis === 'pending' && Math.max(ax, ay) >= tolerance) {
-        axis = ay > ax * 1.5 ? 'vertical' : ax > ay * 1.5 ? 'horizontal' : 'free'
-      }
-      // Hysteresis ignores touch jitter but allows intentional diagonal pulls.
-      if (axis === 'vertical' && ax > 28) axis = 'free'
-      if (axis === 'horizontal' && ay > 28) axis = 'free'
-      if (axis === 'pending') return
-      let x = gripX + (axis === 'vertical' ? 0 : beyond(dx, axis === 'free' ? tolerance : 0))
-      let y = Math.max(restRadius * .55, gripY + (axis === 'horizontal' ? 0 : dy))
-      if (axis === 'horizontal') {
-        const radius = Math.hypot(gripX, gripY)
-        x = clamp(x, -radius * Math.sin(65 * Math.PI / 180), radius * Math.sin(65 * Math.PI / 180))
-        y = Math.sqrt(Math.max(0, radius * radius - x * x))
-      }
-      const nextPull = clamp(Math.hypot(x, y) - restRadius, -12, maxPull)
-      const nextAngle = clamp(-Math.atan2(x, y) * 180 / Math.PI, -65, 65)
-      if (Math.abs(nextPull - pull) + Math.abs(nextAngle - angle) < .001) return
-      const dt = clamp((now - lastMove) / (1000 / 60), .35, 4)
-      vel = clamp((nextAngle - angle) / dt, -6, 6)
-      pullVel = clamp((nextPull - pull) / dt, -22, 22)
-      lastMove = now
-      angle = nextAngle
-      pull = nextPull
-    }
-    // Hold at the viewport edge to scroll across the entire document.
-    const edgeScroll = (dt: number) => {
-      const h = window.innerHeight
-      const edge = Math.min(120, h * .24)
-      const bottom = clamp((pointerY - (h - edge)) / edge, 0, 1)
-      const top = clamp((edge - pointerY) / edge, 0, 1)
-      const speed = 22 * (bottom * bottom - top * top)
-      if (Math.abs(speed) > .1) window.scrollBy(0, speed * dt)
-    }
-
-    // Track the projected vertical distance of the badge from its resting
-    // point. The camera follows the same spring, but never follows its
-    // overshoot: the final bounce belongs to the card, not the viewport.
-    const verticalReach = () => Math.max(0, (unit.offsetTop + pull) * Math.cos(angle * Math.PI / 180) - unit.offsetTop)
-    const stopCamera = () => { camera = null }
-    const startCamera = () => {
-      if (reducedMotion.matches || !flight) return
-      refreshAnchor()
-      const from = window.scrollY
-      const headerBottom = Math.max(0, header?.getBoundingClientRect().bottom ?? 0)
-      const restTop = pivotY + from + unit.offsetTop + cardEl.offsetTop
-      const freeSpace = Math.max(0, window.innerHeight - headerBottom - cardEl.offsetHeight)
-      const home = clamp(restTop - headerBottom - Math.min(32, freeSpace * .22), 0,
-        Math.max(0, document.documentElement.scrollHeight - window.innerHeight))
-      const initialReach = verticalReach()
-      // Ordinary short pulls within About do not move the visitor's screen.
-      if (from - home < 80 || initialReach < 40) return
-      camera = { from, home, initialReach, expected: from }
-    }
-    const followReturn = (settled = false) => {
-      if (!camera) return
-      if (reducedMotion.matches || document.body.classList.contains('open')) {
-        stopCamera()
-        return
-      }
-      // External scroll (including scrollbar and assistive input) wins.
-      if (Math.abs(window.scrollY - camera.expected) > 3) {
-        stopCamera()
-        return
-      }
-      const remaining = settled ? 0 : clamp(verticalReach() / camera.initialReach, 0, 1)
-      const next = Math.max(camera.home, Math.min(window.scrollY, camera.home + (camera.from - camera.home) * remaining))
-      if (Math.abs(window.scrollY - next) >= .5) {
-        window.scrollTo({ top: next, behavior: 'instant' as ScrollBehavior })
-        camera.expected = window.scrollY
-        refreshAnchor()
-      }
-      if (settled || Math.abs(window.scrollY - camera.home) < 1) stopCamera()
-    }
-
-    // Damped spring integration at a refresh-rate independent rate.
-    const tick = (now: number) => {
-      const dt = clamp((now - lastFrame) / (1000 / 60), 0.01, 2.5)
-      lastFrame = now
-      if (dragging) {
-        edgeScroll(dt)
-        refreshAnchor()
-        followPointer(now)
-      } else if (flight) refreshAnchor()
-      const steps = Math.ceil(dt)
-      const h = dt / steps
-      for (let i = 0; i < steps; i++) {
-        if (!dragging) {
-          vel = (vel - angle * .018 * h) * Math.pow(arrivalSwing ? .95 : .93 + releaseEnergy * .025, h)
-          angle = clamp(angle + vel * h, -65, 65)
-          if (longReturn) {
-            // Fast cable take-up. Keep the incoming energy for the local
-            // bounce rather than colliding with a hard stop at full speed.
-            const handoff = wireLength * .55
-            const speedLimit = Math.min(520, Math.max(32, pull * .26))
-            pullVel = clamp((pullVel - pull * .15 * h) * Math.pow(.90, h), -speedLimit, speedLimit)
-            pull += pullVel * h
-            if (pull <= handoff) {
-              pull = handoff
-              pullVel = -Math.min(18 + 28 * releaseEnergy, Math.max(10, -pullVel))
-              longReturn = false
-            }
-          } else {
-            // Stored elastic energy grows with extension. Far pulls have
-            // greater recoil amplitude and lighter damping, but compression
-            // is bounded so the connector never travels through the anchor.
-            const damping = .84 + .085 * releaseEnergy
-            pullVel = (pullVel - pull * .135 * h) * Math.pow(damping, h)
-            const minPull = -wireLength * (.12 + .22 * releaseEnergy)
-            pull = clamp(pull + pullVel * h, minPull, maxPull)
-            if (pull === minPull && pullVel < 0) pullVel *= -(.35 + .3 * releaseEnergy)
-            if (pull === maxPull && pullVel > 0) pullVel = 0
-          }
+      const arc = (sag: number) => {
+        const [ax, ay, bx, by] = curve(sag)
+        let px = 0, py = 0, sum = 0
+        for (let i = 1; i <= 20; i++) {
+          const t = i / 20, q = 1 - t
+          const nx = 3*q*q*t*ax + 3*q*t*t*bx + t*t*t*ex
+          const ny = 3*q*q*t*ay + 3*q*t*t*by + t*t*t*ey
+          sum += Math.hypot(nx-px, ny-py)
+          px = nx; py = ny
         }
-        const target = reducedMotion.matches || (dragging && axis === 'vertical') ? 0 : clamp(-vel * 2.5, -12, 12)
-        cardVel = (cardVel + (target - cardAngle) * .1 * h) * Math.pow(.82, h)
-        cardAngle += cardVel * h
+        return sum
       }
-      if (!dragging && Math.abs(angle) + Math.abs(vel) + Math.abs(pull) + Math.abs(pullVel) + Math.abs(cardAngle) + Math.abs(cardVel) < .15) {
-        angle = vel = pull = pullVel = cardAngle = cardVel = 0
-        followReturn(true)
-        render()
-        endFlight()
-        running = false
+      let lo = 0, hi = target
+      if (slack > .1) {
+        for (let i = 0; i < 14; i++) {
+          const m = (lo + hi) / 2
+          if (arc(m) < target) lo = m
+          else hi = m
+        }
+      } else hi = 0
+      const [ax, ay, bx, by] = curve((lo + hi) / 2)
+      cable.setAttribute('d', `M ${center} 0 C ${center+ax} ${ay}, ${center+bx} ${by}, ${center+ex} ${ey}`)
+      const translation = `translate3d(${x}px, ${y}px, 0)`
+      ring.style.transform = translation
+      unit.style.transform = translation
+      // Rotate only the badge about its clip, not the cable or ring.
+      cardEl.style.transform = `rotate(${tilt}deg)`
+    }
+    const bound = () => {
+      const nx = clamp(x, minX, maxX)
+      const ny = clamp(y, minY, maxY)
+      if (nx !== x) vx = 0
+      if (ny !== y) vy = 0
+      x = nx; y = ny
+      // Allow at most a small elastic give at full reach.
+      const reach = Math.sqrt(Math.max(0, (length + 18)**2 - x*x))
+      if (length + y > reach) { y = reach - length; vy = 0 }
+    }
+    const rest = () => {
+      x = y = tilt = vx = vy = vr = 0
+      render()
+    }
+    const tick = (now: number) => {
+      const dt = clamp((now - last) / (1000 / 60), .01, 2)
+      last = now
+      if (pointer !== null) {
         raf = 0
         return
       }
-      if (!dragging) followReturn()
+      if (motion.matches) { rest(); raf = 0; return }
+      for (let i = 0; i < Math.ceil(dt); i++) {
+        const h = dt / Math.ceil(dt)
+        vx = (vx - x * .045 * h) * Math.pow(.86, h)
+        vy = (vy - y * .075 * h) * Math.pow(.83, h)
+        x += vx * h; y += vy * h
+        bound()
+        const desired = clamp(vx * .8 - x * .035, -5, 5)
+        vr = (vr + (desired - tilt) * .12 * h) * Math.pow(.78, h)
+        tilt = clamp(tilt + vr * h, -5, 5)
+      }
+      if (Math.abs(x)+Math.abs(y)+Math.abs(vx)+Math.abs(vy)+Math.abs(tilt)+Math.abs(vr) < .18) {
+        rest(); raf = 0; return
+      }
       render()
       raf = requestAnimationFrame(tick)
     }
-    const start = () => {
-      if (running) return
-      running = true
-      lastFrame = performance.now()
+    const startSpring = () => {
+      cancelAnimationFrame(raf)
+      if (motion.matches) { rest(); raf = 0; return }
+      last = performance.now()
       raf = requestAnimationFrame(tick)
     }
+
     const down = (e: PointerEvent) => {
-      if (!attached || dragging || e.button !== 0) return
+      if (!attached || pointer !== null || e.button !== 0) return
       e.preventDefault()
-      stopCamera()
-      releaseEnergy = 0
-      longReturn = false
-      refreshAnchor()
-      wireLength = Math.max(1, wire.offsetHeight)
-      maxPull = Math.max(96, document.documentElement.scrollHeight - (pivotY + window.scrollY) + window.innerWidth)
-      pointerX = e.clientX
-      pointerY = e.clientY
-      startX = pointerX
-      startY = pointerY
-      startAnchorY = pivotY
-      restRadius = Math.max(1, unit.offsetTop)
-      const radius = restRadius + pull
-      gripX = -Math.sin(angle * Math.PI / 180) * radius
-      gripY = Math.cos(angle * Math.PI / 180) * radius
-      axis = 'pending'
-      vel = pullVel = 0
-      lastMove = performance.now()
-      arrivalSwing = false
-      dragging = true
-      pointerId = e.pointerId
-      unit.setPointerCapture(e.pointerId)
-      beginFlight()
-      document.documentElement.classList.add('lanyard-drag-active')
-      render()
-      start()
+      cancelAnimationFrame(raf); raf = 0
+      measure()
+      pointer = e.pointerId
+      unit.setPointerCapture(pointer)
+      startX = e.clientX; startY = e.clientY
+      gripX = x; gripY = y; scrollAt = window.scrollY
+      vx = vy = vr = 0; moveAt = performance.now()
+      root.dataset.dragging = 'true'
     }
     const move = (e: PointerEvent) => {
-      if (!dragging || e.pointerId !== pointerId) return
-      pointerX = e.clientX
-      pointerY = e.clientY
-      refreshAnchor()
-      followPointer(performance.now())
+      if (e.pointerId !== pointer) return
+      const px = x, py = y
+      x = gripX + (e.clientX - startX) * .85
+      y = gripY + (e.clientY - startY) * .8
+      bound()
+      const now = performance.now(), dt = clamp((now - moveAt) / (1000 / 60), .4, 4)
+      vx = clamp((x - px) / dt, -8, 8)
+      vy = clamp((y - py) / dt, -8, 8)
+      moveAt = now
+      tilt = motion.matches ? 0 : clamp(vx * .7 - x * .035, -5, 5)
       render()
     }
-    const release = (cancelled: boolean) => {
-      if (!dragging) return
-      dragging = false
-      const id = pointerId
-      pointerId = null
-      document.documentElement.classList.remove('lanyard-drag-active')
-      if (id !== null && unit.hasPointerCapture(id)) unit.releasePointerCapture(id)
-      if (performance.now() - lastMove > 85 || cancelled) vel = pullVel = 0
-      // A stretched cable stores more energy; use a saturating curve so a
-      // full-page pull feels powerful without making the final bounce unsafe.
-      releaseEnergy = 1 - Math.exp(-Math.max(0, pull) / 650)
-      longReturn = pull > wireLength * .55
-      if (!cancelled) startCamera()
-      if (reducedMotion.matches) {
-        cancelAnimationFrame(raf)
-        running = false
-        raf = 0
-        angle = vel = pull = pullVel = cardAngle = cardVel = 0
-        render()
-        endFlight()
-      } else start()
+    const release = (cancelled = false) => {
+      if (pointer === null) return
+      const id = pointer
+      pointer = null
+      if (unit.hasPointerCapture(id)) unit.releasePointerCapture(id)
+      delete root.dataset.dragging
+      if (cancelled || performance.now() - moveAt > 90) vx = vy = 0
+      startSpring()
     }
     const up = (e: PointerEvent) => {
-      if (e.pointerId === pointerId) release(e.type !== 'pointerup')
+      if (e.pointerId === pointer) release(e.type !== 'pointerup')
     }
-    const cancelDrag = () => { stopCamera(); release(true) }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') cancelDrag()
-      else if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ', 'Tab'].includes(e.key)) stopCamera()
+    const cancel = () => release(true)
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') cancel() }
+    const scroll = () => {
+      // The page never follows the badge. If external scrolling happens
+      // during a drag, release it rather than stretching it to compensate.
+      if (pointer !== null && Math.abs(window.scrollY - scrollAt) > 3) cancel()
     }
-    const onManualScroll = () => stopCamera()
-    const onScroll = () => {
-      if (camera && Math.abs(window.scrollY - camera.expected) > 3) stopCamera()
+    const resize = () => {
+      cancel()
+      measure()
+      if (attached) { bound(); render() }
+      else if (!entered) render()
     }
     unit.addEventListener('pointerdown', down)
     unit.addEventListener('pointermove', move)
     unit.addEventListener('pointerup', up)
     unit.addEventListener('pointercancel', up)
     unit.addEventListener('lostpointercapture', up)
-    window.addEventListener('blur', cancelDrag)
-    window.addEventListener('keydown', onKey)
-    window.addEventListener('wheel', onManualScroll, { passive: true, capture: true })
-    window.addEventListener('touchstart', onManualScroll, { passive: true, capture: true })
-    window.addEventListener('pointerdown', onManualScroll, { passive: true, capture: true })
-    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('blur', cancel)
+    window.addEventListener('keydown', key)
+    window.addEventListener('scroll', scroll, { passive: true })
+    window.addEventListener('resize', resize, { passive: true })
 
-    const finishAttachment = () => {
-      if (attached) return
-      cancelAnimationFrame(introRaf)
+    const finish = () => {
+      cancelAnimationFrame(intro)
       attached = true
-      wireLength = Math.max(1, wire.offsetHeight)
+      rest()
       setReady(true)
-      if (!reducedMotion.matches) {
-        angle = 0
-        arrivalSwing = true
-        vel = -0.75
-        start()
-      }
     }
-    // The ring, clip and badge are already joined. A slack cubic cable
-    // bends into a U while the badge drops, then becomes taut at full reach.
-    // Both endpoints use the same geometry as the moving ring every frame.
-    const drawEntrance = (x: number, y: number, tilt: number) => {
-      const center = strap.clientWidth / 2
-      const restY = ring.offsetTop + ring.offsetHeight / 2
-      const endX = center + x
-      const endY = restY + y
-      const chord = Math.hypot(x, endY)
-      const slack = Math.sqrt(Math.max(0, restY * restY - chord * chord))
-      const spread = slack * .23
-      const sag = slack * .66
-      // Keep the loop on one side as the badge crosses the centerline.
-      // Flipping sides mid-fall would make the slack cable snap visually.
-      const side = 1
-      const c1x = center + x / 3 + spread * side
-      const c2x = center + x * 2 / 3 - spread * side
-      const c1y = endY / 3 + sag
-      const c2y = endY * 2 / 3 + sag
-      introCable.setAttribute('d', `M ${center} 0 C ${c1x} ${c1y}, ${c2x} ${c2y}, ${endX} ${endY}`)
-      strap.style.setProperty('--intro-x', `${x}px`)
-      strap.style.setProperty('--intro-y', `${y}px`)
-      strap.style.setProperty('--intro-tilt', `${tilt}deg`)
-    }
-    const beginEntrance = () => {
-      if (reducedMotion.matches) {
-        setShown(true)
-        finishAttachment()
-        return
-      }
-      const length = ring.offsetTop + ring.offsetHeight / 2
-      const initialX = -Math.min(48, length * .28)
-      // Start the entire badge above the clipped About section, including
-      // its bottom edge and the extra height introduced by its initial tilt.
-      // Using only the wire length leaves the whole badge visible at launch.
-      const sectionTop = strap.closest('.about')?.getBoundingClientRect().top
-        ?? strap.getBoundingClientRect().top
-      const badgeBottom = unit.getBoundingClientRect().bottom
-      const tiltClearance = Math.ceil(unit.offsetWidth * Math.sin(13 * Math.PI / 180)) + 24
-      const initialY = Math.min(-length - unit.offsetHeight - tiltClearance,
-        sectionTop - badgeBottom - tiltClearance)
-      const startedAt = performance.now()
-      const dropMs = 700
-      // Recoil keyframes continue from the same connected cable endpoint.
-      // The first rebound is strongest; later oscillations rapidly decay.
-      const rebound = [
-        { t: 0, x: 10, y: 0, tilt: 3 },
-        { t: 145, x: 14, y: 26, tilt: 5 },
-        { t: 310, x: -9, y: -12, tilt: -4 },
-        { t: 470, x: 6, y: 6, tilt: 2.5 },
-        { t: 620, x: -3, y: -3, tilt: -1.2 },
-        { t: 790, x: 0, y: 0, tilt: 0 },
-      ]
-      const ease = (t: number) => t * t * (3 - 2 * t)
-      drawEntrance(initialX, initialY, -13)
+    const begin = () => {
+      if (entered) return
+      entered = true
+      measure()
+      if (motion.matches) { setShown(true); finish(); return }
+      const top = section.getBoundingClientRect().top
+      const bottom = unit.getBoundingClientRect().bottom
+      const initialY = Math.min(-length - unit.offsetHeight - 20, top - bottom - 20)
+      const initialX = -Math.min(24, Math.max(0, -minX))
+      x = initialX; y = initialY; tilt = -5
+      render()
       setShown(true)
+      const started = performance.now()
+      const duration = 780
       const animate = (now: number) => {
-        if (reducedMotion.matches) { finishAttachment(); return }
-        const elapsed = now - startedAt
-        if (elapsed < dropMs) {
-          const t = clamp(elapsed / dropMs, 0, 1)
-          // Accelerate into view, then let the loose cable unfold visibly.
-          const fall = Math.pow(t, 1.6)
-          drawEntrance(initialX + (10 - initialX) * ease(t), initialY * (1 - fall), -13 + 16 * ease(t))
+        if (motion.matches) { finish(); return }
+        const t = (now - started) / duration
+        if (t < 1) {
+          const f = Math.pow(clamp(t, 0, 1), 1.7)
+          x = initialX * (1 - f)
+          y = initialY * (1 - f)
+          tilt = -5 * (1 - f)
+          render()
+          intro = requestAnimationFrame(animate)
         } else {
-          const t = elapsed - dropMs
-          const last = rebound[rebound.length - 1]
-          if (t >= last.t) {
-            drawEntrance(0, 0, 0)
-            finishAttachment()
-            return
-          }
-          const i = rebound.findIndex(k => k.t > t)
-          const left = rebound[i - 1], right = rebound[i]
-          const f = ease((t - left.t) / (right.t - left.t))
-          drawEntrance(left.x + (right.x - left.x) * f, left.y + (right.y - left.y) * f, left.tilt + (right.tilt - left.tilt) * f)
+          // Small, bounded recoil, then use the same cable and spring.
+          attached = true
+          x = y = tilt = 0
+          vx = .65; vy = 4.4; vr = .35
+          render()
+          setReady(true)
+          startSpring()
         }
-        introRaf = requestAnimationFrame(animate)
       }
-      introRaf = requestAnimationFrame(animate)
+      intro = requestAnimationFrame(animate)
     }
-
-    // Observe the fixed landing point, not the moving card.
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (!entries.some(e => e.isIntersecting)) return
-        io.disconnect()
-        beginEntrance()
-      },
-      { threshold: 0, rootMargin: '-76px 0px -22% 0px' },
-    )
+    const io = new IntersectionObserver(entries => {
+      if (entries.some(e => e.isIntersecting)) { io.disconnect(); begin() }
+    }, { threshold: 0, rootMargin: '-72px 0px -8% 0px' })
+    measure()
+    render()
     io.observe(landing.current!)
 
     return () => {
       io.disconnect()
-      cancelAnimationFrame(introRaf)
-      strap.style.removeProperty('--intro-x')
-      strap.style.removeProperty('--intro-y')
-      strap.style.removeProperty('--intro-tilt')
       cancelAnimationFrame(raf)
-      window.removeEventListener('blur', cancelDrag)
-      window.removeEventListener('keydown', onKey)
-      window.removeEventListener('wheel', onManualScroll, true)
-      window.removeEventListener('touchstart', onManualScroll, true)
-      window.removeEventListener('pointerdown', onManualScroll, true)
-      window.removeEventListener('scroll', onScroll)
-      stopCamera()
-      document.documentElement.classList.remove('lanyard-drag-active')
-      endFlight()
+      cancelAnimationFrame(intro)
+      const captured = pointer
+      pointer = null
+      if (captured !== null && unit.hasPointerCapture(captured)) unit.releasePointerCapture(captured)
       unit.removeEventListener('pointerdown', down)
       unit.removeEventListener('pointermove', move)
       unit.removeEventListener('pointerup', up)
       unit.removeEventListener('pointercancel', up)
       unit.removeEventListener('lostpointercapture', up)
-      strap.style.removeProperty('--lanyard-pull')
-      strap.style.removeProperty('--lanyard-scale')
-      strap.style.removeProperty('transform')
+      window.removeEventListener('blur', cancel)
+      window.removeEventListener('keydown', key)
+      window.removeEventListener('scroll', scroll)
+      window.removeEventListener('resize', resize)
+      delete root.dataset.dragging
+      ring.style.removeProperty('transform')
+      unit.style.removeProperty('transform')
       cardEl.style.removeProperty('transform')
     }
   }, [])
 
   return (
-    <div className={`lan lanyard-attachment${shown ? ' in' : ''}${ready ? ' attached' : ''}`} ref={wrap}>
+    <div className={`lan lanyard-attachment lanyard-local${shown ? ' in' : ''}${ready ? ' attached' : ''}`} ref={wrap}>
       <div>
         <div className="swing" ref={swing}>
           <span className="lanyard-landing" ref={landing} aria-hidden="true" />
-          <div className="strap" />
+          <div className="strap" aria-hidden="true" />
           <svg className="lanyard-intro-cable" aria-hidden="true"><path /></svg>
           <div className="ring2" />
           <div className="lanyard-card-unit">
@@ -485,6 +300,20 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
         </div>
         <div className="dh">{card.hint}</div>
       </div>
+      <style>{`
+        .lanyard-local .strap { visibility:hidden!important; }
+        .lanyard-local .lanyard-intro-cable { display:none; }
+        .lanyard-local.in .lanyard-intro-cable { display:block; }
+        .lanyard-local .lanyard-intro-cable path { stroke-width:9; }
+        .lanyard-local .dh { color:#240a0a!important; font-size:12px; font-weight:700; margin-top:42px; }
+        .lanyard-local.attached .lanyard-card-unit { touch-action:none; }
+        .lanyard-local[data-dragging="true"] .pf { filter:grayscale(0); border-color:#a64b36; }
+        .lanyard-local .id2 { transform-origin:50% 0; }
+        @media(prefers-reduced-motion:reduce) {
+          .lanyard-local .strap { visibility:visible!important; }
+          .lanyard-local .lanyard-intro-cable { display:none!important; }
+        }
+      `}</style>
     </div>
   )
 }
