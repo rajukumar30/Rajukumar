@@ -4,13 +4,14 @@ import { useEffect, useRef, useState } from 'react'
 import type { SiteContent } from '@/types'
 
 /**
- * The hanging ID card. Attaches on first approach, swings like a pendulum and can be
+ * The hanging ID card. Falls into place on first approach, swings like a pendulum and can be
  * dragged. The card itself lags slightly behind the strap for a looser feel.
  */
 export default function Lanyard({ card }: { card: SiteContent['card'] }) {
   const wrap = useRef<HTMLDivElement>(null)
   const swing = useRef<HTMLDivElement>(null)
   const plate = useRef<HTMLDivElement>(null)
+  const landing = useRef<HTMLSpanElement>(null)
   const [shown, setShown] = useState(false)
 
   useEffect(() => {
@@ -26,12 +27,13 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
     let raf = 0
     let kick = 0
     let attached = false
+    let arrivalSwing = false
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 
     const tick = () => {
       if (!dragging) {
         vel += -angle * 0.012
-        vel *= 0.985
+        vel *= arrivalSwing ? 0.95 : 0.985
         angle += vel
       }
       const target = Math.max(-16, Math.min(16, -vel * 3))
@@ -59,6 +61,7 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
     }
     const down = (e: PointerEvent) => {
       if (!attached) return
+      arrivalSwing = false
       dragging = true
       strap.setPointerCapture(e.pointerId)
       follow(e)
@@ -84,28 +87,29 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
       wrap.current?.classList.add('attached')
       if (!reducedMotion.matches) {
         angle = 0
-        vel = 0.5
+        arrivalSwing = true
+        vel = -0.95
         start()
       }
     }
     const onAttachmentEnd = (e: AnimationEvent) => {
-      if (e.target === unit && e.animationName === 'lanyard-magnetic-attach') finishAttachment()
+      if (e.target === unit && e.animationName === 'lanyard-gravity-drop') finishAttachment()
     }
     unit.addEventListener('animationend', onAttachmentEnd)
 
-    // Observe the actual badge, not the wrapper/strap (which enters much earlier).
-    // Wait until a meaningful portion is visible below the fixed navigation.
+    // The badge starts offscreen, so observe its untransformed landing point.
+    // Only drop when the catch point is comfortably inside the viewport.
     const io = new IntersectionObserver(
       (entries) => {
-        if (!entries.some(e => e.isIntersecting && e.intersectionRatio >= 0.35)) return
+        if (!entries.some(e => e.isIntersecting)) return
         io.disconnect()
         setShown(true)
         if (reducedMotion.matches) finishAttachment()
-        else kick = window.setTimeout(finishAttachment, 1450)
+        else kick = window.setTimeout(finishAttachment, 1400)
       },
-      { threshold: 0.35, rootMargin: '-76px 0px 0px 0px' },
+      { threshold: 0, rootMargin: '-76px 0px -22% 0px' },
     )
-    io.observe(cardEl)
+    io.observe(landing.current!)
 
     return () => {
       io.disconnect()
@@ -123,6 +127,7 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
     <div className={`lan lanyard-attachment${shown ? ' in' : ''}`} ref={wrap}>
       <div>
         <div className="swing" ref={swing}>
+          <span className="lanyard-landing" ref={landing} aria-hidden="true" />
           <div className="strap" />
           <div className="ring2" />
           <div className="lanyard-card-unit">
