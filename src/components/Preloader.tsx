@@ -88,7 +88,7 @@ export default function Preloader({ brand }: { brand: string }) {
       window.removeEventListener('keydown', onKey)
       layer.classList.remove('signature-ready')
     }
-  }, [gone]
+  }, [gone])
 
   if (gone) return null
   return (
