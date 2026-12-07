@@ -130,29 +130,29 @@
   },
   "process": {
     "pill": "How I work",
-    "title": "From requirement to production, one clean service at a time",
-    "subtitle": "A methodical, test-backed approach to building backends that stay fast and easy to maintain.",
+    "title": "From idea to production.",
+    "subtitle": "Turning complex problems into reliable, scalable products.",
     "closing": "Ready to be delivered!",
     "steps": [
       {
         "title": "Understand",
-        "text": "Break down the business flow, such as GST, TDS or advance payments, and agree the API contract before writing code."
+        "text": "Understand the problem, business requirements and user needs before writing a single line of code."
       },
       {
         "title": "Design",
-        "text": "Model entities, schemas and service boundaries; plan security with Spring Security and JWT."
+        "text": "Design scalable architecture, intuitive interfaces, secure APIs and efficient databases."
       },
       {
         "title": "Build & Test",
-        "text": "Implement in Spring Boot and JPA, covered with JUnit and Mockito unit and integration tests."
+        "text": "Turn ideas into working products with clean, maintainable and thoroughly tested code."
       },
       {
         "title": "Optimize",
-        "text": "Profile, tune SQL, add multithreading and caching, then verify with monitoring."
+        "text": "Improve performance, strengthen security and eliminate bottlenecks for a seamless experience."
       },
       {
-        "title": "Ship",
-        "text": "Containerize with Docker and deploy through Jenkins CI/CD and Kubernetes, then watch and debug in production."
+        "title": "Deploy & Evolve",
+        "text": "Ship with confidence, monitor real-world performance and continuously improve."
       }
     ]
   },
