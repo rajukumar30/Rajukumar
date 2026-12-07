@@ -795,52 +795,29 @@ html{scroll-padding-top:calc(var(--nav-height) + 10px + env(safe-area-inset-top,
 /* Brand wordmarks remain interactive without accidental text selection. */
 .end-wordmark,.end-wordmark *,.signature-mark,.signature-mark *{-webkit-user-select:none;user-select:none}
 
-/* Gravity drop followed by a damped elastic recoil.
-   A single 1.4s timeline keeps the strap endpoint, ring and badge in sync.
-   The first .45s is free fall; the remaining .95s is spring recovery. */
-.lanyard-attachment{--strap-px:150;--strap-length:calc(var(--strap-px) * 1px);--drop-duration:1.4s;--fall-distance:calc(var(--strap-length) + 340px)}
+/* Connected drop: a flexible SVG cable follows the ring as the attached
+   badge falls. The straight strap takes over only once the cable settles. */
+.lanyard-attachment{--strap-px:150;--strap-length:calc(var(--strap-px) * 1px)}
 .lanyard-attachment .swing{position:relative;isolation:isolate;cursor:default}
 .lanyard-attachment .lanyard-landing{position:absolute;top:calc(var(--strap-length) + 20px);left:50%;width:2px;height:2px;pointer-events:none}
 .lanyard-attachment .lanyard-card-unit{position:relative;z-index:3;display:flex;flex-direction:column;align-items:center;transform-origin:50% 0}
 .lanyard-attachment .strap{position:relative;z-index:0;height:var(--strap-length);transform-origin:50% 0}
 .lanyard-attachment .ring2{z-index:1}
-.lanyard-attachment:not(.in) .ring2{opacity:0}
-.lanyard-attachment:not(.in) .lanyard-card-unit{transform:translateY(calc(-1 * var(--fall-distance))) rotate(-9deg);opacity:0}
-.lanyard-attachment.in .lanyard-card-unit{animation:lanyard-gravity-drop var(--drop-duration) linear both}
-.lanyard-attachment.in .strap{animation:lanyard-catch-tension var(--drop-duration) linear both}
-.lanyard-attachment.in .ring2{animation:lanyard-catch-ring var(--drop-duration) linear both}
+.lanyard-intro-cable{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:0;display:none}
+.lanyard-intro-cable path{fill:none;stroke:#1a1a1a;stroke-width:10;stroke-linecap:round;stroke-linejoin:round}
+.lanyard-attachment:not(.attached) .strap{visibility:hidden}
+.lanyard-attachment:not(.in) .ring2,.lanyard-attachment:not(.in) .lanyard-card-unit{opacity:0}
+.lanyard-attachment.in:not(.attached) .lanyard-intro-cable{display:block}
+.lanyard-attachment.in:not(.attached) .ring2{opacity:1;transform:translate(var(--intro-x,0px),var(--intro-y,0px))}
+.lanyard-attachment.in:not(.attached) .lanyard-card-unit{opacity:1;transform:translate(var(--intro-x,0px),var(--intro-y,0px)) rotate(var(--intro-tilt,0deg))}
 .lanyard-attachment.attached .swing{cursor:grab}
 .lanyard-attachment.attached .swing:active{cursor:grabbing}
 .lanyard-attachment .dh{opacity:0;transition:opacity .3s ease}
 .lanyard-attachment.attached .dh{opacity:1}
-@keyframes lanyard-gravity-drop{
-  0%{transform:translateY(calc(-1 * var(--fall-distance))) rotate(-9deg);opacity:1;animation-timing-function:cubic-bezier(.55,.04,.92,.65)}
-  32.143%{transform:translateY(0) rotate(0);opacity:1;animation-timing-function:cubic-bezier(.12,.55,.3,1)}
-  47.071%{transform:translateY(22px) rotate(0);animation-timing-function:ease-in-out}
-  63.357%{transform:translateY(-8px) rotate(0);animation-timing-function:ease-in-out}
-  78.286%{transform:translateY(4px) rotate(0);animation-timing-function:ease-in-out}
-  89.143%{transform:translateY(-2px) rotate(0);animation-timing-function:ease-out}
-  100%{transform:translateY(0) rotate(0);opacity:1}
-}
-@keyframes lanyard-catch-tension{
-  0%,32.143%{transform:scaleY(1);animation-timing-function:cubic-bezier(.12,.55,.3,1)}
-  47.071%{transform:scaleY(calc(1 + 22 / var(--strap-px)));animation-timing-function:ease-in-out}
-  63.357%{transform:scaleY(calc(1 - 8 / var(--strap-px)));animation-timing-function:ease-in-out}
-  78.286%{transform:scaleY(calc(1 + 4 / var(--strap-px)));animation-timing-function:ease-in-out}
-  89.143%{transform:scaleY(calc(1 - 2 / var(--strap-px)));animation-timing-function:ease-out}
-  100%{transform:scaleY(1)}
-}
-@keyframes lanyard-catch-ring{
-  0%,30%{opacity:0;transform:translateY(0)}
-  32.143%{opacity:1;transform:translateY(0);animation-timing-function:cubic-bezier(.12,.55,.3,1)}
-  47.071%{opacity:1;transform:translateY(22px);animation-timing-function:ease-in-out}
-  63.357%{opacity:1;transform:translateY(-8px);animation-timing-function:ease-in-out}
-  78.286%{opacity:1;transform:translateY(4px);animation-timing-function:ease-in-out}
-  89.143%{opacity:1;transform:translateY(-2px);animation-timing-function:ease-out}
-  100%{opacity:1;transform:translateY(0)}
-}
 @media(min-width:1024px){.about .lanyard-attachment{--strap-px:200}.about .lanyard-attachment .strap{height:var(--strap-length)}}
 @media(prefers-reduced-motion:reduce){
+  .lanyard-attachment .strap{visibility:visible}
+  .lanyard-attachment .lanyard-intro-cable{display:none!important}
   .lanyard-attachment .strap,.lanyard-attachment .ring2,.lanyard-attachment .lanyard-card-unit{animation:none!important;transform:none!important;opacity:1!important}
   .lanyard-attachment .dh{opacity:1}
 }

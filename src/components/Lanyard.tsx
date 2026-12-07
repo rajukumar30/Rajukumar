@@ -20,6 +20,8 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
     const cardEl = plate.current!
     const unit = cardEl.parentElement!
     const wire = strap.querySelector<HTMLElement>('.strap')!
+    const ring = strap.querySelector<HTMLElement>('.ring2')!
+    const introCable = strap.querySelector<SVGPathElement>('.lanyard-intro-cable path')!
     const pivot = strap.parentElement!
     const header = document.querySelector<HTMLElement>('header')
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -28,7 +30,7 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
     let cardAngle = 0, cardVel = 0
     let releaseEnergy = 0, longReturn = false
     let dragging = false, running = false, attached = false, arrivalSwing = false
-    let raf = 0, kick = 0, lastFrame = 0, lastMove = 0
+    let raf = 0, introRaf = 0, lastFrame = 0, lastMove = 0
     let pointerId: number | null = null
     let startX = 0, startY = 0, startAnchorY = 0
     let gripX = 0, gripY = 0, restRadius = 150
@@ -321,7 +323,7 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
 
     const finishAttachment = () => {
       if (attached) return
-      clearTimeout(kick)
+      cancelAnimationFrame(introRaf)
       attached = true
       wireLength = Math.max(1, wire.offsetHeight)
       setReady(true)
@@ -332,20 +334,83 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
         start()
       }
     }
-    const onAttachmentEnd = (e: AnimationEvent) => {
-      if (e.target === unit && e.animationName === 'lanyard-gravity-drop') finishAttachment()
+    // The ring, clip and badge are already joined. A slack cubic cable
+    // bends into a U while the badge drops, then becomes taut at full reach.
+    // Both endpoints use the same geometry as the moving ring every frame.
+    const drawEntrance = (x: number, y: number, tilt: number) => {
+      const center = strap.clientWidth / 2
+      const restY = ring.offsetTop + ring.offsetHeight / 2
+      const endX = center + x
+      const endY = restY + y
+      const chord = Math.hypot(x, endY)
+      const slack = Math.sqrt(Math.max(0, restY * restY - chord * chord))
+      const spread = slack * .23
+      const sag = slack * .66
+      const side = x <= 0 ? 1 : -1
+      const c1x = center + x / 3 + spread * side
+      const c2x = center + x * 2 / 3 - spread * side
+      const c1y = endY / 3 + sag
+      const c2y = endY * 2 / 3 + sag
+      introCable.setAttribute('d', `M ${center} 0 C ${c1x} ${c1y}, ${c2x} ${c2y}, ${endX} ${endY}`)
+      strap.style.setProperty('--intro-x', `${x}px`)
+      strap.style.setProperty('--intro-y', `${y}px`)
+      strap.style.setProperty('--intro-tilt', `${tilt}deg`)
     }
-    unit.addEventListener('animationend', onAttachmentEnd)
+    const beginEntrance = () => {
+      if (reducedMotion.matches) {
+        setShown(true)
+        finishAttachment()
+        return
+      }
+      const length = ring.offsetTop + ring.offsetHeight / 2
+      const initialY = -length + 12
+      const initialX = -Math.min(48, length * .28)
+      const startedAt = performance.now()
+      const dropMs = 450
+      // Recoil keyframes continue from the same connected cable endpoint.
+      // The first rebound is strongest; later oscillations rapidly decay.
+      const rebound = [
+        { t: 0, x: 10, y: 0, tilt: 3 },
+        { t: 145, x: 14, y: 26, tilt: 5 },
+        { t: 310, x: -9, y: -12, tilt: -4 },
+        { t: 470, x: 6, y: 6, tilt: 2.5 },
+        { t: 620, x: -3, y: -3, tilt: -1.2 },
+        { t: 790, x: 0, y: 0, tilt: 0 },
+      ]
+      const ease = (t: number) => t * t * (3 - 2 * t)
+      drawEntrance(initialX, initialY, -13)
+      setShown(true)
+      const animate = (now: number) => {
+        if (reducedMotion.matches) { finishAttachment(); return }
+        const elapsed = now - startedAt
+        if (elapsed < dropMs) {
+          const t = clamp(elapsed / dropMs, 0, 1)
+          const fall = t * t
+          drawEntrance(initialX + (10 - initialX) * ease(t), initialY * (1 - fall), -13 + 16 * ease(t))
+        } else {
+          const t = elapsed - dropMs
+          const last = rebound[rebound.length - 1]
+          if (t >= last.t) {
+            drawEntrance(0, 0, 0)
+            finishAttachment()
+            return
+          }
+          const i = rebound.findIndex(k => k.t > t)
+          const left = rebound[i - 1], right = rebound[i]
+          const f = ease((t - left.t) / (right.t - left.t))
+          drawEntrance(left.x + (right.x - left.x) * f, left.y + (right.y - left.y) * f, left.tilt + (right.tilt - left.tilt) * f)
+        }
+        introRaf = requestAnimationFrame(animate)
+      }
+      introRaf = requestAnimationFrame(animate)
+    }
 
-    // The badge starts offscreen, so observe its untransformed landing point.
-    // Only drop when the catch point is comfortably inside the viewport.
+    // Observe the fixed landing point, not the moving card.
     const io = new IntersectionObserver(
       (entries) => {
         if (!entries.some(e => e.isIntersecting)) return
         io.disconnect()
-        setShown(true)
-        if (reducedMotion.matches) finishAttachment()
-        else kick = window.setTimeout(finishAttachment, 1700)
+        beginEntrance()
       },
       { threshold: 0, rootMargin: '-76px 0px -22% 0px' },
     )
@@ -353,8 +418,10 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
 
     return () => {
       io.disconnect()
-      unit.removeEventListener('animationend', onAttachmentEnd)
-      clearTimeout(kick)
+      cancelAnimationFrame(introRaf)
+      strap.style.removeProperty('--intro-x')
+      strap.style.removeProperty('--intro-y')
+      strap.style.removeProperty('--intro-tilt')
       cancelAnimationFrame(raf)
       window.removeEventListener('blur', cancelDrag)
       window.removeEventListener('keydown', onKey)
@@ -383,6 +450,7 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
         <div className="swing" ref={swing}>
           <span className="lanyard-landing" ref={landing} aria-hidden="true" />
           <div className="strap" />
+          <svg className="lanyard-intro-cable" aria-hidden="true"><path /></svg>
           <div className="ring2" />
           <div className="lanyard-card-unit">
           <div className="clip2">
