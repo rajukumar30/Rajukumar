@@ -9,6 +9,7 @@ interface Props {
   menu: Link[]
   cta: string
   email: string
+  homeHref?: string
 }
 
 /**
@@ -16,7 +17,7 @@ interface Props {
  * next to the logo and shrinks back into it. A black copy of the logo and the X
  * lives inside the menu so the circle itself reveals them (no colour fades).
  */
-export default function Header({ brand, menu, cta, email }: Props) {
+export default function Header({ brand, menu, cta, email, homeHref = "#top" }: Props) {
   const [open, setOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   const dot = useRef<HTMLElement>(null)
@@ -67,7 +68,7 @@ export default function Header({ brand, menu, cta, email }: Props) {
   return (
     <>
       <header className={scrolled ? 'sc' : undefined}>
-        <a href="#top" className="logo" onClick={close}>
+        <a href={homeHref} className="logo" onClick={close}>
           {brand}
           <i ref={dot} />
         </a>
@@ -80,7 +81,7 @@ export default function Header({ brand, menu, cta, email }: Props) {
 
       <nav className="menu" aria-label="Main menu" aria-hidden={!open}>
         <div className="nh">
-          <a className="logo" href="#top" onClick={close}>
+          <a className="logo" href={homeHref} onClick={close}>
             {brand}
           </a>
           <button className="xb" type="button" aria-label="Close menu" onClick={close}>
