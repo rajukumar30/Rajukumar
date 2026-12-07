@@ -758,3 +758,6 @@ html{scroll-padding-top:calc(var(--nav-height) + 10px + env(safe-area-inset-top,
   .proc .step.rv,.proc .step.rv.in,.proc .step.rv.in:hover{transform:none!important;scale:1;opacity:1!important}
   .process-curve-ink{clip-path:none!important}
 }
+
+/* Keep interactive process cards free of accidental text selection. */
+.proc .step,.proc .step *{-webkit-user-select:none;user-select:none}
