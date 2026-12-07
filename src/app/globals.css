@@ -539,3 +539,82 @@ html{scroll-padding-top:calc(var(--nav-height) + 10px + env(safe-area-inset-top,
   .hero .shade{background:linear-gradient(90deg,#180606 0%,rgba(24,6,6,.96) 28%,rgba(24,6,6,.68) 42%,rgba(24,6,6,.1) 68%,transparent 100%),linear-gradient(180deg,rgba(11,11,11,.10),transparent 65%,#0b0b0b 100%)}
 }
 @media(prefers-reduced-motion:reduce){.hero .ph::before{animation:none!important;transform:none}}
+
+/* Signature Dot Reveal: black wordmark -> red expansion -> header dot.
+   The two circle origins are measured from the actual rendered elements. */
+.pre.signature-pre{
+  background:transparent;
+  clip-path:none;
+  transform:none;
+  isolation:isolate;
+  animation:signature-failsafe 0s 6s forwards;
+}
+.signature-pre .signature-black{
+  position:absolute;inset:0;display:grid;place-items:center;background:#0b0b0b;
+}
+.signature-pre .signature-mark{
+  position:relative;display:flex;align-items:baseline;
+  font:800 clamp(56px,17vw,110px)/1.2 'Outfit',sans-serif;
+  letter-spacing:-.075em;white-space:nowrap;transform-origin:center;
+}
+.signature-pre .signature-mark span{
+  position:relative;display:inline-block;opacity:0;
+  color:#fff;animation:none;white-space:nowrap;
+}
+.signature-pre .signature-mark span::after{content:none}
+.signature-pre .signature-mark .signature-name{
+  color:transparent;-webkit-text-stroke:clamp(1px,.38vw,1.5px) #fff;
+}
+.signature-pre .signature-mark .signature-dot{
+  width:.115em;height:.115em;margin-left:.055em;flex:none;opacity:1;
+}
+.signature-pre .signature-dot b{
+  display:block;width:100%;height:100%;border-radius:50%;background:var(--red);opacity:0;
+}
+.signature-pre .signature-wipe{
+  position:absolute;inset:0;background:var(--red);
+  clip-path:circle(0px at var(--sig-x,65%) var(--sig-y,55%));pointer-events:none;
+}
+.signature-ready .signature-mark{animation:signature-push 1.5s cubic-bezier(.16,1,.3,1) both}
+.signature-ready .signature-mark .signature-by{animation:signature-letter .72s cubic-bezier(.16,1,.3,1) both}
+.signature-ready .signature-mark .signature-name{animation:signature-letter .85s .12s cubic-bezier(.16,1,.3,1) both}
+.signature-ready .signature-dot b{animation:signature-dot-in .65s .65s cubic-bezier(.16,1,.3,1) both}
+.signature-ready .signature-black{animation:signature-black-out 0s 2.14s forwards}
+.signature-ready .signature-wipe{animation:signature-circle 2.9s linear both}
+@keyframes signature-letter{
+  from{clip-path:inset(100% -8px -8px);transform:translateY(24px);opacity:0}
+  to{clip-path:inset(-8px);transform:none;opacity:1}
+}
+@keyframes signature-push{
+  0%,70%{transform:scale(1)}
+  100%{transform:scale(1.035)}
+}
+@keyframes signature-dot-in{
+  from{opacity:0;transform:translateX(32px) scale(.65)}
+  to{opacity:1;transform:none}
+}
+@keyframes signature-black-out{to{visibility:hidden}}
+@keyframes signature-circle{
+  0%,51.7%{
+    clip-path:circle(0px at var(--sig-x,65%) var(--sig-y,55%));
+    animation-timing-function:step-end;
+  }
+  51.72%{
+    clip-path:circle(var(--sig-start,5px) at var(--sig-x,65%) var(--sig-y,55%));
+    animation-timing-function:cubic-bezier(.7,0,.2,1);
+  }
+  73%{
+    clip-path:circle(var(--sig-cover,150vmax) at var(--sig-x,65%) var(--sig-y,55%));
+    animation-timing-function:step-end;
+  }
+  74%{
+    clip-path:circle(var(--sig-target-cover,150vmax) at var(--sig-tx,var(--ox,144px)) var(--sig-ty,var(--oy,36px)));
+    animation-timing-function:cubic-bezier(.77,0,.18,1);
+  }
+  100%{
+    clip-path:circle(var(--sig-target-radius,4px) at var(--sig-tx,var(--ox,144px)) var(--sig-ty,var(--oy,36px)));
+    visibility:hidden;
+  }
+}
+@keyframes signature-failsafe{to{visibility:hidden;pointer-events:none}}
+@media(prefers-reduced-motion:reduce){.pre.signature-pre{display:none}}
