@@ -76,29 +76,40 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
     strap.addEventListener('pointerup', up)
     strap.addEventListener('pointercancel', up)
 
+    const unit = cardEl.parentElement!
+    const finishAttachment = () => {
+      if (attached) return
+      clearTimeout(kick)
+      attached = true
+      wrap.current?.classList.add('attached')
+      if (!reducedMotion.matches) {
+        angle = 0
+        vel = 0.5
+        start()
+      }
+    }
+    const onAttachmentEnd = (e: AnimationEvent) => {
+      if (e.target === unit && e.animationName === 'lanyard-magnetic-attach') finishAttachment()
+    }
+    unit.addEventListener('animationend', onAttachmentEnd)
+
+    // Observe the actual badge, not the wrapper/strap (which enters much earlier).
+    // Wait until a meaningful portion is visible below the fixed navigation.
     const io = new IntersectionObserver(
       (entries) => {
-        if (!entries.some((e) => e.isIntersecting)) return
-        setShown(true)
+        if (!entries.some(e => e.isIntersecting && e.intersectionRatio >= 0.35)) return
         io.disconnect()
-        const finishAttachment = () => {
-          attached = true
-          wrap.current?.classList.add('attached')
-          if (!reducedMotion.matches) {
-            angle = 0
-            vel = 1.4
-            start()
-          }
-        }
+        setShown(true)
         if (reducedMotion.matches) finishAttachment()
-        else kick = window.setTimeout(finishAttachment, 980)
+        else kick = window.setTimeout(finishAttachment, 1900)
       },
-      { threshold: 0.05, rootMargin: '0px 0px 5% 0px' },
+      { threshold: 0.35, rootMargin: '-76px 0px 0px 0px' },
     )
-    io.observe(wrap.current!)
+    io.observe(cardEl)
 
     return () => {
       io.disconnect()
+      unit.removeEventListener('animationend', onAttachmentEnd)
       clearTimeout(kick)
       cancelAnimationFrame(raf)
       strap.removeEventListener('pointerdown', down)

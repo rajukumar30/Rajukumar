@@ -788,30 +788,25 @@ html{scroll-padding-top:calc(var(--nav-height) + 10px + env(safe-area-inset-top,
 /* Brand wordmarks remain interactive without accidental text selection. */
 .end-wordmark,.end-wordmark *,.signature-mark,.signature-mark *{-webkit-user-select:none;user-select:none}
 
-/* One-time lanyard assembly. Preserve the final layout and separate the
-   entrance transforms from the existing pointer/pendulum transforms. */
-.lanyard-attachment{--strap-length:150px}
+/* One-time lanyard assembly, timed to the visible card rather than the strap.
+   One shared easing keeps both endpoints moving together until they meet. */
+.lanyard-attachment{--strap-length:150px;--attach-duration:1.6s;--attach-ease:cubic-bezier(.45,0,.2,1)}
 .lanyard-attachment .lanyard-card-unit{display:flex;flex-direction:column;align-items:center;transform-origin:50% 0}
 .lanyard-attachment .strap{height:var(--strap-length);transform-origin:50% 0}
-.lanyard-attachment:not(.in) .strap{transform:scaleY(.42)}
-.lanyard-attachment:not(.in) .ring2{transform:translateY(calc(var(--strap-length) * -.58))}
-.lanyard-attachment:not(.in) .lanyard-card-unit{transform:translateY(64px) rotate(-7deg);opacity:.65}
-.lanyard-attachment.in .strap{animation:lanyard-extend .84s cubic-bezier(.2,.75,.25,1) both}
-.lanyard-attachment.in .ring2{animation:lanyard-ring-extend .84s cubic-bezier(.2,.75,.25,1) both}
-.lanyard-attachment.in .lanyard-card-unit{animation:lanyard-magnetic-attach .92s both}
+.lanyard-attachment:not(.in) .strap{transform:scaleY(.66)}
+.lanyard-attachment:not(.in) .ring2{transform:translateY(calc(var(--strap-length) * -.34))}
+.lanyard-attachment:not(.in) .lanyard-card-unit{transform:translateY(36px) rotate(-4deg)}
+.lanyard-attachment.in .strap{animation:lanyard-extend var(--attach-duration) var(--attach-ease) both}
+.lanyard-attachment.in .ring2{animation:lanyard-ring-extend var(--attach-duration) var(--attach-ease) both}
+.lanyard-attachment.in .lanyard-card-unit{animation:lanyard-magnetic-attach var(--attach-duration) var(--attach-ease) both}
 .lanyard-attachment .swing{cursor:default}
 .lanyard-attachment.attached .swing{cursor:grab}
 .lanyard-attachment.attached .swing:active{cursor:grabbing}
 .lanyard-attachment .dh{opacity:0;transition:opacity .3s ease}
 .lanyard-attachment.attached .dh{opacity:1}
-@keyframes lanyard-extend{from{transform:scaleY(.42)}to{transform:none}}
-@keyframes lanyard-ring-extend{from{transform:translateY(calc(var(--strap-length) * -.58))}to{transform:none}}
-@keyframes lanyard-magnetic-attach{
-  0%{transform:translateY(64px) rotate(-7deg);opacity:.65;animation-timing-function:cubic-bezier(.3,.05,.2,1)}
-  82%{transform:translateY(0) rotate(0);opacity:1;animation-timing-function:ease-out}
-  91%{transform:translateY(0) rotate(1.5deg);opacity:1}
-  100%{transform:none;opacity:1}
-}
+@keyframes lanyard-extend{from{transform:scaleY(.66)}to{transform:none}}
+@keyframes lanyard-ring-extend{from{transform:translateY(calc(var(--strap-length) * -.34))}to{transform:none}}
+@keyframes lanyard-magnetic-attach{from{transform:translateY(36px) rotate(-4deg)}to{transform:none}}
 @media(min-width:1024px){.about .lanyard-attachment{--strap-length:200px}.about .lanyard-attachment .strap{height:var(--strap-length)}}
 @media(prefers-reduced-motion:reduce){
   .lanyard-attachment .strap,.lanyard-attachment .ring2,.lanyard-attachment .lanyard-card-unit{animation:none!important;transform:none!important;opacity:1!important}
