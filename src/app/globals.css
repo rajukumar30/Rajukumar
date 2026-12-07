@@ -640,20 +640,20 @@ html{scroll-padding-top:calc(var(--nav-height) + 10px + env(safe-area-inset-top,
   .desktop-hire:hover,.desktop-hire:focus-visible{background:#fff;color:#111;border-color:white}
   header .burger,nav.menu{display:none}
   body.open{overflow:initial}
-  .hero{min-height:100vh;min-height:100svh;background:radial-gradient(ellipse at 76% 42%,#a41512 0%,#5b0a09 42%,#190607 82%);align-items:stretch}
-  .hero .ph{inset:0 0 0 auto;width:min(68vw,110vh);height:100%;filter:brightness(.96);mask-image:linear-gradient(90deg,transparent,#000 22%,#000 90%,transparent)}
+  .hero{min-height:100vh;min-height:100svh;background:radial-gradient(ellipse at 65% 42%,#a41512 0%,#5b0a09 43%,#190607 84%);align-items:stretch}
+  .hero .ph{inset:0 clamp(70px,13vw,220px) 0 auto;width:min(68vw,110vh);height:100%;filter:brightness(.96);mask-image:linear-gradient(90deg,transparent,#000 22%,#000 79%,transparent)}
   .hero .ph::before{background-position:56% 29%;background-size:cover;transform-origin:65% 55%}
   .hero .shade{background:linear-gradient(90deg,#170607 0%,rgba(23,6,7,.78) 24%,rgba(23,6,7,.18) 49%,transparent 72%),linear-gradient(180deg,rgba(9,3,3,.17),transparent 22%,transparent 82%,rgba(11,11,11,.62) 100%)}
-  .hero .hc{max-width:1200px;width:100%;padding:calc(var(--nav-height) + 28px) 36px 60px;justify-content:center}
+  .hero .hc{max-width:1200px;width:100%;padding:calc(var(--nav-height) + 28px) 36px 108px;justify-content:center}
   .hero .hc>*{max-width:clamp(340px,40vw,530px)}
   .hero h1{font-size:clamp(48px,5.2vw,76px);line-height:1.04;letter-spacing:-.035em}
   .hero h1 .out{max-width:8.7em}
   .hero p.lead{font-size:clamp(15px,1.2vw,18px);line-height:1.7;margin:24px 0 4px;max-width:440px}
   .hero .tag{font-size:11px;margin-bottom:19px}
   .hero .hc .btns{padding-top:22px;gap:14px}
-  .hero .scr{left:auto;right:max(9vw,calc((100vw - 1000px)/2));top:57%;bottom:auto;margin:0;width:max-content}
-  .hero .rb{width:88px;height:88px;background:#24151586;backdrop-filter:blur(5px);border-color:#ffffff50}
-  .hero .rg{width:92px;height:92px}
+  .hero .scr{left:0;right:0;top:auto;bottom:clamp(20px,4vh,44px);margin:0 auto;width:max-content;z-index:3}
+  .hero .rb{width:76px;height:76px;background:#24151586;backdrop-filter:blur(5px);border-color:#ffffff50}
+  .hero .rg{width:80px;height:80px}
   .hero .capw{bottom:calc(100% + 15px);width:280px}
   .about{padding-top:110px;padding-bottom:96px}
   .about .grid{grid-template-columns:minmax(300px, .8fr) minmax(0,1.2fr);gap:clamp(70px,9vw,140px)}
