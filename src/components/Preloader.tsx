@@ -20,7 +20,9 @@ export default function Preloader({ brand }: { brand: string }) {
     const source = dot.current
     if (!layer || !logo || !source) return
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
-    if (motion.matches || (location.hash && location.hash !== '#top')) {
+    // Play the introduction on every full page load, including hash URLs.
+    // Leave native fragment scrolling intact underneath the fixed overlay.
+    if (motion.matches) {
       document.body.classList.add('go')
       setGone(true)
       return
