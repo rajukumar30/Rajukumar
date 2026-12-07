@@ -247,9 +247,10 @@ nav.menu a.l{font-weight:800;font-size:clamp(40px,10.5vw,72px);line-height:1.22;
 .tech.in .ti figure{opacity:1;transform:none}.tech.in .ti figure:hover{transform:translateY(-8px) rotate(-6deg);transition-delay:0s}
 .ti svg{width:54px;height:54px;display:block;fill:#000}.ti figcaption{font:400 9px 'Space Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#000;margin-top:8px}
 .also{font:400 11px/1.8 'Space Mono',monospace;color:#ffffffa0;margin-top:26px!important;max-width:520px}
-.drips{height:84px;background:var(--paper);margin-top:-1px;overflow:hidden;position:relative}
-.dsc{transform-origin:top;animation:db 3.6s ease-in-out infinite alternate}@keyframes db{to{transform:scaleY(1.28)}}
-.drips svg{display:block;width:200%;height:64px;fill:var(--red);animation:dm 20s linear infinite}@keyframes dm{to{transform:translateX(-50%)}}
+.drips{height:clamp(32px,5.2vw,64px);background:var(--paper);margin-top:-1px;overflow:hidden;position:relative}
+.drips svg{display:block;width:100%;height:100%;fill:var(--red)}
+.drips .divider-wide{display:none}
+@media(min-width:820px){.drips .divider-compact{display:none}.drips .divider-wide{display:block}}
 .proc{padding-top:26px}
 .pill{display:inline-flex;align-items:center;gap:8px;background:var(--paper);border:1px solid #8884;border-radius:99px;padding:7px 14px;font:400 10px 'Space Mono',monospace;letter-spacing:.16em;color:var(--paper-ink);margin-bottom:22px;box-shadow:0 4px 14px #0001}
 .pill i{width:7px;height:7px;border-radius:50%;background:color-mix(in srgb,var(--red) 45%,#fff)}
