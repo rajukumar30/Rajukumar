@@ -392,7 +392,9 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
             <i className="slot" />
             <i className="holo" />
             <small>{card.label}</small>
-            <b className="role">{card.role}</b>
+            <b className="role card-brand" aria-label={card.role}>
+              <span aria-hidden="true">{card.role.slice(0, 2)}</span><span className="card-brand-name" aria-hidden="true">{card.role.slice(2).replace(/\.$/, '')}</span><i className="card-brand-dot" aria-hidden="true" />
+            </b>
             <div className="pf" role="img" aria-label={card.name} />
             <h3>{card.name}</h3>
             <em>{card.title}</em>
