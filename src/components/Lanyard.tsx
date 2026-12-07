@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { SiteContent } from '@/types'
 
 /**
- * The hanging ID card. Drops in on scroll, swings like a pendulum and can be
+ * The hanging ID card. Attaches on first approach, swings like a pendulum and can be
  * dragged. The card itself lags slightly behind the strap for a looser feel.
  */
 export default function Lanyard({ card }: { card: SiteContent['card'] }) {
@@ -25,6 +25,8 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
     let cardVel = 0
     let raf = 0
     let kick = 0
+    let attached = false
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 
     const tick = () => {
       if (!dragging) {
@@ -56,6 +58,7 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
       angle = next
     }
     const down = (e: PointerEvent) => {
+      if (!attached) return
       dragging = true
       strap.setPointerCapture(e.pointerId)
       follow(e)
@@ -63,6 +66,7 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
     }
     const move = (e: PointerEvent) => dragging && follow(e)
     const up = () => {
+      if (!dragging) return
       dragging = false
       vel = Math.max(-6, Math.min(6, vel))
       start()
@@ -77,11 +81,19 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
         if (!entries.some((e) => e.isIntersecting)) return
         setShown(true)
         io.disconnect()
-        angle = 0
-        vel = 1.4
-        kick = window.setTimeout(start, 900)
+        const finishAttachment = () => {
+          attached = true
+          wrap.current?.classList.add('attached')
+          if (!reducedMotion.matches) {
+            angle = 0
+            vel = 1.4
+            start()
+          }
+        }
+        if (reducedMotion.matches) finishAttachment()
+        else kick = window.setTimeout(finishAttachment, 980)
       },
-      { threshold: 0.15 },
+      { threshold: 0.05, rootMargin: '0px 0px 5% 0px' },
     )
     io.observe(wrap.current!)
 
@@ -97,11 +109,12 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
   }, [])
 
   return (
-    <div className={`lan drop${shown ? ' in' : ''}`} ref={wrap}>
+    <div className={`lan lanyard-attachment${shown ? ' in' : ''}`} ref={wrap}>
       <div>
         <div className="swing" ref={swing}>
           <div className="strap" />
           <div className="ring2" />
+          <div className="lanyard-card-unit">
           <div className="clip2">
             <i />
           </div>
@@ -117,6 +130,7 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
               <span className="bars" />
               <span>{card.id}</span>
             </div>
+          </div>
           </div>
         </div>
         <div className="dh">{card.hint}</div>
