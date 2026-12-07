@@ -26,6 +26,7 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
     const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n))
     let angle = 0, vel = 0, pull = 0, pullVel = 0
     let cardAngle = 0, cardVel = 0
+    let releaseEnergy = 0, longReturn = false
     let dragging = false, running = false, attached = false, arrivalSwing = false
     let raf = 0, kick = 0, lastFrame = 0, lastMove = 0
     let pointerId: number | null = null
@@ -167,15 +168,31 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
       const h = dt / steps
       for (let i = 0; i < steps; i++) {
         if (!dragging) {
-          vel = (vel - angle * .012 * h) * Math.pow(arrivalSwing ? .95 : .965, h)
+          vel = (vel - angle * .018 * h) * Math.pow(arrivalSwing ? .95 : .93 + releaseEnergy * .025, h)
           angle = clamp(angle + vel * h, -65, 65)
-          // Long pulls retract quickly, but slow as they approach the anchor.
-          const speedLimit = Math.min(165, Math.max(18, Math.max(0, pull) * .17))
-          pullVel = clamp((pullVel - pull * .075 * h) * Math.pow(.89, h), -speedLimit, speedLimit)
-          const minPull = -Math.min(24, wireLength * .14)
-          pull = clamp(pull + pullVel * h, minPull, maxPull)
-          if (pull === minPull && pullVel < 0) pullVel *= -.25
-          if (pull === maxPull && pullVel > 0) pullVel = 0
+          if (longReturn) {
+            // Fast cable take-up. Keep the incoming energy for the local
+            // bounce rather than colliding with a hard stop at full speed.
+            const handoff = wireLength * .55
+            const speedLimit = Math.min(520, Math.max(32, pull * .26))
+            pullVel = clamp((pullVel - pull * .15 * h) * Math.pow(.90, h), -speedLimit, speedLimit)
+            pull += pullVel * h
+            if (pull <= handoff) {
+              pull = handoff
+              pullVel = -Math.min(18 + 28 * releaseEnergy, Math.max(10, -pullVel))
+              longReturn = false
+            }
+          } else {
+            // Stored elastic energy grows with extension. Far pulls have
+            // greater recoil amplitude and lighter damping, but compression
+            // is bounded so the connector never travels through the anchor.
+            const damping = .84 + .085 * releaseEnergy
+            pullVel = (pullVel - pull * .135 * h) * Math.pow(damping, h)
+            const minPull = -wireLength * (.12 + .22 * releaseEnergy)
+            pull = clamp(pull + pullVel * h, minPull, maxPull)
+            if (pull === minPull && pullVel < 0) pullVel *= -(.35 + .3 * releaseEnergy)
+            if (pull === maxPull && pullVel > 0) pullVel = 0
+          }
         }
         const target = reducedMotion.matches ? 0 : clamp(-vel * 2.5, -12, 12)
         cardVel = (cardVel + (target - cardAngle) * .1 * h) * Math.pow(.82, h)
@@ -204,6 +221,8 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
       if (!attached || dragging || e.button !== 0) return
       e.preventDefault()
       stopCamera()
+      releaseEnergy = 0
+      longReturn = false
       refreshAnchor()
       wireLength = Math.max(1, wire.offsetHeight)
       maxPull = Math.max(96, document.documentElement.scrollHeight - (pivotY + window.scrollY) + window.innerWidth)
@@ -241,6 +260,10 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
       document.documentElement.classList.remove('lanyard-drag-active')
       if (id !== null && unit.hasPointerCapture(id)) unit.releasePointerCapture(id)
       if (performance.now() - lastMove > 85 || cancelled) vel = pullVel = 0
+      // A stretched cable stores more energy; use a saturating curve so a
+      // full-page pull feels powerful without making the final bounce unsafe.
+      releaseEnergy = 1 - Math.exp(-Math.max(0, pull) / 650)
+      longReturn = pull > wireLength * .55
       if (!cancelled) startCamera()
       if (reducedMotion.matches) {
         cancelAnimationFrame(raf)
