@@ -206,7 +206,10 @@ footer{padding:56px 0 calc(22px + env(safe-area-inset-bottom,0px));text-align:le
 .holo{width:32px;height:32px;top:18px;right:20px;background:conic-gradient(from 30deg,#d3a9c6,#8fa9d4,#e0aa7e,#d3a9c6);box-shadow:inset 0 0 8px #fff7,0 0 0 1px #ffffff22}
 .id2 small{font:400 8.5px 'Space Mono',monospace;letter-spacing:.2em;color:#8b8b8b;margin-top:16px}
 .id2 .role{font:700 15px 'Space Grotesk';margin:5px 0 14px}
-.pf{width:56%;margin:0 auto;aspect-ratio:1/1.02;border-radius:18px;border:2px solid #3d3d3d;background:var(--photo) 30% 0/180% auto no-repeat,radial-gradient(circle at 50% 25%,#6b5a57,#1d1a1a);filter:grayscale(1) sepia(.28) contrast(1.08)}
+.pf{width:76%;margin:0 auto;aspect-ratio:1/1.06;border-radius:18px;border:2px solid #444;background:var(--photo) center bottom/100% auto no-repeat,radial-gradient(ellipse at 50% 30%,#fe6043 0%,#b51f12 58%,#60110a 100%);filter:grayscale(1) contrast(1.04);transition:filter .45s cubic-bezier(.22,1,.36,1),border-color .45s ease}
+@media(hover:hover) and (pointer:fine){.id2:hover .pf{filter:grayscale(0);border-color:#a64b36}}
+.id2:active .pf,.lanyard-drag-active .lanyard-flight .pf{filter:grayscale(0);border-color:#a64b36}
+@media(prefers-reduced-motion:reduce){.pf{transition:none}}
 .id2 h3{font:700 25px 'Space Grotesk';letter-spacing:.02em;margin:16px 0 6px}
 .id2 em{font:700 10px 'Space Mono',monospace;letter-spacing:.14em}
 .strip{margin-top:18px;padding:10px 12px;border-radius:12px;background:#242424;border:1px solid #2f2f2f;font:700 9px 'Space Mono',monospace;color:#8f8f8f}
