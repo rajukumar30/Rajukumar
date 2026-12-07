@@ -75,7 +75,7 @@ nav.menu a.l:hover{padding-left:12px;transition:.2s}
 .step{position:relative;width:calc(100% - 28px);background:var(--red);color:#fff;border-radius:22px;padding:22px 24px;text-align:left;margin:0 0 36px;box-shadow:0 18px 40px color-mix(in srgb,var(--red) 27%,transparent)}
 .step i{font:italic 800 30px 'Unbounded';opacity:.45}.step h3{font-size:20px;margin:4px 0 8px}.step p{font-size:14px;opacity:.95}
 .step:after{content:"";position:absolute;top:50%;width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid var(--red)}
-.hand{font:600 34px 'Caveat';color:var(--red);transform:rotate(-4deg);margin-top:30px}
+.hand{color:var(--red);margin-top:30px}
 /* work */
 .work{background:#000;padding:90px 0}
 .work h2{font-size:clamp(30px,6vw,52px);margin-bottom:10px}.work .it{font:600 24px 'Caveat';color:var(--mute);margin-bottom:40px}
@@ -262,7 +262,7 @@ nav.menu a.l{font-weight:800;font-size:clamp(40px,10.5vw,72px);line-height:1.22;
 .step:after{content:"+";top:-11px;left:50%;margin-left:-11px;width:22px;height:22px;border:0;font:700 16px/22px 'Space Grotesk',sans-serif;color:#000;text-align:center}
 .step i{display:block;font:italic 400 42px/1 'Playfair Display',serif;opacity:.5;margin-bottom:4px}
 .step h3{font-size:24px;font-weight:700;margin:6px 0 10px}.step p{line-height:1.6}
-.hand{font:italic 500 28px 'Playfair Display',serif;transform:rotate(-4deg);margin-top:34px}
+.proc .hand{font:600 clamp(32px,4vw,48px)/1.2 'Caveat',cursive;rotate:-5deg;transform-origin:center;letter-spacing:-.025em;margin:34px auto 0;width:fit-content;max-width:100%;text-align:center;-webkit-user-select:none;user-select:none}
 .work .it{font:italic 400 22px 'Playfair Display',serif;color:#8d8d8d}
 .pc{padding:0}.pc:before{z-index:3}
 .pi2{position:relative;aspect-ratio:16/9;background:#1a1a1a;overflow:hidden;border-bottom:1px solid #262626}
