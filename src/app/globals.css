@@ -713,3 +713,32 @@ html{scroll-padding-top:calc(var(--nav-height) + 10px + env(safe-area-inset-top,
   .proc .step{rotate:0deg}
   .hero .ph::before{animation:none!important}
 }
+
+/* Desktop process: stable pin pivots and eased, reversible reveal. */
+@media(min-width:1024px){
+  .proc .step{
+    transform-origin:50% var(--pin-y,31.5px);
+    rotate:none;
+    translate:none;
+    transition:opacity .42s ease,transform .65s cubic-bezier(.2,.8,.2,1),box-shadow .32s ease,background-color .32s ease;
+  }
+  .proc .step.rv,.proc .step.rv.above{opacity:0;transform:scale(.84) rotate(calc(var(--r,-2deg)*2))}
+  .proc .step.rv.in,.proc .step.rv.in.above{opacity:1;transform:scale(1) rotate(calc(var(--r,-2deg)*.6))}
+  .proc .step.rv i,.proc .step.rv h3,.proc .step.rv p{transition-duration:.55s}
+  .proc .step.rv.in i{transition-delay:.08s}
+  .proc .step.rv.in h3{transition-delay:.13s}
+  .proc .step.rv.in p{transition-delay:.19s}
+  .proc .step.in::after{transition-delay:0s}
+  .curve-progress{filter:none;stroke-width:6}
+}
+@media(min-width:1024px) and (hover:hover) and (pointer:fine){
+  .proc .step.rv.in:hover{
+    transform:scale(1.045) rotate(0deg);
+    background-color:color-mix(in srgb,var(--red) 92%,#fff);
+    box-shadow:0 26px 58px color-mix(in srgb,var(--red) 32%,transparent);
+    z-index:2;
+  }
+}
+@media(min-width:1024px) and (prefers-reduced-motion:reduce){
+  .proc .step.rv,.proc .step.rv.in,.proc .step.rv.in:hover{transform:none;opacity:1}
+}
