@@ -62,7 +62,7 @@
   },
   "about": {
     "title": "Hello!",
-    "intro": "I’m **Raju Kumar**, a Java backend developer working since July 2025 on developing, maintaining and troubleshooting backend services with Java, Spring Boot, Hibernate/JPA and REST APIs.",
+    "intro": "I’m **Raju Kumar**, a Software Engineer working since July 2025 on developing, maintaining and troubleshooting backend services with Java, Spring Boot, Hibernate/JPA and REST APIs.",
     "paragraphs": [
       "I enjoy performance work and production debugging: multithreading, SQL query optimization and root cause analysis. I use AI tools like Claude, GitHub Copilot and ChatGPT for coding, review and testing, and I always validate what they produce.",
       "I hold a B.Tech in Computer Science and Engineering from NIT Mizoram (2021 to 2025)."
@@ -621,7 +621,7 @@
     "instagram": "https://www.instagram.com/byraju.dev/"
   },
   "footer": {
-    "tagline": "Java backend developer building fast, reliable services.",
+    "tagline": "Software Engineer building fast, reliable services.",
     "links": [
       {
         "label": "About me",
