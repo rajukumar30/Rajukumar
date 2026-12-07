@@ -30,7 +30,9 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
     let dragging = false, running = false, attached = false, arrivalSwing = false
     let raf = 0, kick = 0, lastFrame = 0, lastMove = 0
     let pointerId: number | null = null
-    let startAngle = 0, startPull = 0, startRadius = 0, startPointerAngle = 0
+    let startX = 0, startY = 0, startAnchorY = 0
+    let gripX = 0, gripY = 0, restRadius = 150
+    let axis: 'pending' | 'vertical' | 'horizontal' | 'free' = 'pending'
     let pivotX = 0, pivotY = 0, maxPull = 96, wireLength = 150
     let pointerX = 0, pointerY = 0
     let flight: HTMLDivElement | null = null
@@ -88,15 +90,31 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
         if (flightCard) flightCard.style.transform = tilt
       }
     }
-    const coordinates = () => {
-      const x = pointerX - pivotX
-      const y = Math.max(40, pointerY - pivotY)
-      return { radius: Math.hypot(x, y), angle: -Math.atan2(x, y) * 180 / Math.PI }
-    }
+    // Work in Cartesian coordinates at the attachment, not the pointer's
+    // angle to the anchor. Grabbing off-centre or scrolling no longer
+    // converts a straight vertical gesture into unintended rotation.
     const followPointer = (now: number) => {
-      const point = coordinates()
-      const nextPull = clamp(startPull + point.radius - startRadius, -12, maxPull)
-      const nextAngle = clamp(startAngle + point.angle - startPointerAngle, -65, 65)
+      const dx = pointerX - startX
+      const dy = pointerY - startY + startAnchorY - pivotY
+      const ax = Math.abs(dx), ay = Math.abs(dy)
+      const tolerance = 12
+      const beyond = (n: number, deadzone: number) => Math.sign(n) * Math.max(0, Math.abs(n) - deadzone)
+      if (axis === 'pending' && Math.max(ax, ay) >= tolerance) {
+        axis = ay > ax * 1.5 ? 'vertical' : ax > ay * 1.5 ? 'horizontal' : 'free'
+      }
+      // Hysteresis ignores touch jitter but allows intentional diagonal pulls.
+      if (axis === 'vertical' && ax > 28) axis = 'free'
+      if (axis === 'horizontal' && ay > 28) axis = 'free'
+      if (axis === 'pending') return
+      let x = gripX + (axis === 'vertical' ? 0 : beyond(dx, axis === 'free' ? tolerance : 0))
+      let y = Math.max(restRadius * .55, gripY + (axis === 'horizontal' ? 0 : dy))
+      if (axis === 'horizontal') {
+        const radius = Math.hypot(gripX, gripY)
+        x = clamp(x, -radius * Math.sin(65 * Math.PI / 180), radius * Math.sin(65 * Math.PI / 180))
+        y = Math.sqrt(Math.max(0, radius * radius - x * x))
+      }
+      const nextPull = clamp(Math.hypot(x, y) - restRadius, -12, maxPull)
+      const nextAngle = clamp(-Math.atan2(x, y) * 180 / Math.PI, -65, 65)
       if (Math.abs(nextPull - pull) + Math.abs(nextAngle - angle) < .001) return
       const dt = clamp((now - lastMove) / (1000 / 60), .35, 4)
       vel = clamp((nextAngle - angle) / dt, -6, 6)
@@ -194,7 +212,7 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
             if (pull === maxPull && pullVel > 0) pullVel = 0
           }
         }
-        const target = reducedMotion.matches ? 0 : clamp(-vel * 2.5, -12, 12)
+        const target = reducedMotion.matches || (dragging && axis === 'vertical') ? 0 : clamp(-vel * 2.5, -12, 12)
         cardVel = (cardVel + (target - cardAngle) * .1 * h) * Math.pow(.82, h)
         cardAngle += cardVel * h
       }
@@ -228,11 +246,14 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
       maxPull = Math.max(96, document.documentElement.scrollHeight - (pivotY + window.scrollY) + window.innerWidth)
       pointerX = e.clientX
       pointerY = e.clientY
-      const point = coordinates()
-      startRadius = point.radius
-      startPointerAngle = point.angle
-      startAngle = angle
-      startPull = pull
+      startX = pointerX
+      startY = pointerY
+      startAnchorY = pivotY
+      restRadius = Math.max(1, unit.offsetTop)
+      const radius = restRadius + pull
+      gripX = -Math.sin(angle * Math.PI / 180) * radius
+      gripY = Math.cos(angle * Math.PI / 180) * radius
+      axis = 'pending'
       vel = pullVel = 0
       lastMove = performance.now()
       arrivalSwing = false
