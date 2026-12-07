@@ -364,7 +364,8 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
       const endX = center + x
       const endY = restY + y
       const chord = Math.hypot(x, endY)
-      const slack = Math.sqrt(Math.max(0, restY * restY - chord * chord))
+      // Soften the transition from slack to taut; avoid a sharp change in curvature.
+      const slack = Math.sqrt(Math.max(0, restY * restY - chord * chord) + 64) - 8
       const spread = slack * .34
       const sag = slack * .82
       // Keep the loop on one side as the badge crosses the centerline.
@@ -397,45 +398,48 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
       const initialY = Math.min(-length - unit.offsetHeight - tiltClearance,
         sectionTop - badgeBottom - tiltClearance)
       const startedAt = performance.now()
-      const dropMs = 700
-      // Recoil keyframes continue from the same connected cable endpoint.
-      // The first rebound is strongest; later oscillations rapidly decay.
-      const rebound = [
-        { t: 0, x: 10, y: 0, tilt: 3 },
-        { t: 145, x: 14, y: 26, tilt: 5 },
-        { t: 310, x: -9, y: -12, tilt: -4 },
-        { t: 470, x: 6, y: 6, tilt: 2.5 },
-        { t: 620, x: -3, y: -3, tilt: -1.2 },
-        { t: 790, x: 0, y: 0, tilt: 0 },
-      ]
+      // A fast gravity-like fall followed by one continuous damped
+      // oscillation. Match the impact velocity instead of restarting a
+      // smoothstep at every bounce (which made the badge visibly hesitate).
+      const dropMs = 420
+      const settleMs = 350
+      const exponent = 1.75
+      const impactVelocity = -initialY * exponent / dropMs
+      // A stiffer spring for larger badges limits overshoot without
+      // introducing a discontinuity at the instant the cable becomes taut.
+      const omega = Math.max(.064, impactVelocity / 34)
+      const damping = .018
       const ease = (t: number) => t * t * (3 - 2 * t)
       drawEntrance(initialX, initialY, -13)
       setShown(true)
       const animate = (now: number) => {
         if (reducedMotion.matches) { finishAttachment(); return }
-        const elapsed = now - startedAt
+        const elapsed = Math.max(0, now - startedAt)
         if (elapsed < dropMs) {
           const t = clamp(elapsed / dropMs, 0, 1)
-          // Accelerate into view, then let the loose cable unfold visibly.
-          const fall = Math.pow(t, 1.6)
-          drawEntrance(initialX + (10 - initialX) * ease(t), initialY * (1 - fall), -13 + 16 * ease(t))
+          const fall = Math.pow(t, exponent)
+          const remaining = 1 - ease(t)
+          drawEntrance(initialX * remaining, initialY * (1 - fall), -13 * remaining)
         } else {
           const t = elapsed - dropMs
-          const last = rebound[rebound.length - 1]
-          if (t >= last.t) {
+          if (t >= settleMs) {
             drawEntrance(0, 0, 0)
             finishAttachment()
             return
           }
-          const i = rebound.findIndex(k => k.t > t)
-          const left = rebound[i - 1], right = rebound[i]
-          const f = ease((t - left.t) / (right.t - left.t))
-          drawEntrance(left.x + (right.x - left.x) * f, left.y + (right.y - left.y) * f, left.tilt + (right.tilt - left.tilt) * f)
+          // Fade the last fraction to zero with zero terminal velocity.
+          const taper = 1 - ease(clamp((t - 220) / (settleMs - 220), 0, 1))
+          const envelope = Math.exp(-damping * t) * taper
+          const wave = Math.sin(omega * t)
+          const y = impactVelocity / omega * envelope * wave
+          const sway = Math.sin(t * .024) * Math.min(1, t / 48) * envelope
+          drawEntrance(6 * sway, y, 3.5 * sway)
         }
         introRaf = requestAnimationFrame(animate)
       }
       introRaf = requestAnimationFrame(animate)
     }
+
 
     // Observe the fixed landing point, not the moving card.
     const io = new IntersectionObserver(
@@ -444,7 +448,7 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
         io.disconnect()
         beginEntrance()
       },
-      { threshold: 0, rootMargin: '-76px 0px -22% 0px' },
+      { threshold: 0, rootMargin: '-76px 0px -12% 0px' },
     )
     io.observe(landing.current!)
 
