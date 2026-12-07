@@ -62,8 +62,8 @@ export default function Process({ process }: { process: SiteContent['process'] }
         inkLayer.style.setProperty('--line-end', (base + height) + 'px')
         positions.forEach((p, i) => {
           p.el.style.setProperty('--pin-y', p.pinCenter + 'px')
-          p.el.style.setProperty('--start-tilt', (i % 2 === 0 ? -6 : 6) + 'deg')
-          p.el.style.setProperty('--end-tilt', (i % 2 === 0 ? -1.25 : 1.25) + 'deg')
+          p.el.style.setProperty('--start-tilt', (i % 2 === 0 ? -9 : 9) + 'deg')
+          p.el.style.setProperty('--end-tilt', (i % 2 === 0 ? -5 : 5) + 'deg')
           p.el.style.removeProperty('visibility')
           p.el.style.removeProperty('transform')
           p.el.style.removeProperty('transform-origin')
