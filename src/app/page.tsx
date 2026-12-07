@@ -16,7 +16,7 @@ export default function Home() {
     <>
       <ScrollEffects />
       <Preloader brand={site.footer.bigText} />
-      <Header brand={site.brand.name} menu={site.menu} cta={site.cta.label} email={site.contact.email} />
+      <Header brand={site.brand.name} menu={site.menu} cta={site.cta.label} />
       <main>
         <Hero hero={site.hero} photoAlt={site.brand.photoAlt} />
         <About about={site.about} card={site.card} />

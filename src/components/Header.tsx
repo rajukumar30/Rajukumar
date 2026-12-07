@@ -8,7 +8,6 @@ interface Props {
   brand: string
   menu: Link[]
   cta: string
-  email: string
   homeHref?: string
 }
 
@@ -17,7 +16,7 @@ interface Props {
  * next to the logo and shrinks back into it. A black copy of the logo and the X
  * lives inside the menu so the circle itself reveals them (no colour fades).
  */
-export default function Header({ brand, menu, cta, email, homeHref = "#top" }: Props) {
+export default function Header({ brand, menu, cta, homeHref = "#top" }: Props) {
   const [open, setOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   const dot = useRef<HTMLElement>(null)
@@ -63,7 +62,10 @@ export default function Header({ brand, menu, cta, email, homeHref = "#top" }: P
     return () => document.body.classList.remove('open')
   }, [open])
 
-  const close = () => setOpen(false)
+  const close = () => {
+    document.body.classList.remove('open')
+    setOpen(false)
+  }
   const toggle = () => {
     measureOrigin()
     setOpen((o) => !o)
@@ -79,7 +81,7 @@ export default function Header({ brand, menu, cta, email, homeHref = "#top" }: P
         <nav className="desktop-nav" aria-label="Desktop navigation">
           {menu.map(item => <a key={item.href} href={item.href}>{item.label}</a>)}
         </nav>
-        <a className="desktop-hire" href={`mailto:${email}`}>{cta}</a>
+        <a className="desktop-hire" href="#contact">{cta}</a>
         <button className="burger" type="button" aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} onClick={toggle}>
           <span />
           <span />
@@ -103,7 +105,7 @@ export default function Header({ brand, menu, cta, email, homeHref = "#top" }: P
           </a>
         ))}
         <div className="hm" style={cssVars({ '--k': menu.length })}>
-          <a className="btn k" href={`mailto:${email}`} onClick={close}>
+          <a className="btn k" href="#contact" onClick={close}>
             {cta}
           </a>
         </div>

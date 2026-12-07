@@ -18,7 +18,7 @@ export default function ProjectsPage() {
   const projects = site.projects.items.filter(p => p.footerLeft !== 'DIGIT INSURANCE')
   return (
     <div className="projects-shell">
-      <Header brand={site.brand.name} menu={homeLinks(site.menu)} cta={site.cta.label} email={site.contact.email} homeHref="/" />
+      <Header brand={site.brand.name} menu={homeLinks(site.menu)} cta={site.cta.label} homeHref="/" />
       <main className="work catalog-page" id="top">
         <div className="wrap">
           <a className="catalog-home-link" href="/">Back to home</a>
