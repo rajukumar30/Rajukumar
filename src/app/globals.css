@@ -855,3 +855,12 @@ html{scroll-padding-top:calc(var(--nav-height) + 10px + env(safe-area-inset-top,
   .lanyard-attachment.attached .strap{transform:scaleY(var(--lanyard-scale))!important}
   .lanyard-attachment.attached .ring2,.lanyard-attachment.attached .lanyard-card-unit{transform:translateY(var(--lanyard-pull))!important}
 }
+
+/* Full-document lanyard travel. The fixed overlay does not change document
+   height or intercept page input; the original badge owns pointer capture. */
+.lanyard-flight{position:fixed;inset:0;z-index:1000;overflow:hidden;pointer-events:none;color:#fff}
+.lanyard-flight .swing{position:absolute;pointer-events:none;transform-origin:top center}
+.lanyard-flight .lanyard-card-unit{pointer-events:none}
+.lanyard-travel-source{opacity:0!important}
+html.lanyard-drag-active{scroll-behavior:auto!important;cursor:grabbing}
+html.lanyard-drag-active body{-webkit-user-select:none;user-select:none}

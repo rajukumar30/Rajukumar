@@ -30,27 +30,106 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
     let pointerId: number | null = null
     let startAngle = 0, startPull = 0, startRadius = 0, startPointerAngle = 0
     let pivotX = 0, pivotY = 0, maxPull = 96, wireLength = 150
+    let pointerX = 0, pointerY = 0
+    let flight: HTMLDivElement | null = null
+    let flightSwing: HTMLDivElement | null = null
+    let flightCard: HTMLElement | null = null
+    let flightWidth = 0
 
+    const refreshAnchor = () => {
+      const r = pivot.getBoundingClientRect()
+      pivotX = r.left + r.width / 2
+      pivotY = r.top
+    }
+    // A viewport overlay escapes the About section's overflow clipping.
+    // Keep the original DOM in place for layout and pointer capture.
+    const beginFlight = () => {
+      if (flight) return
+      flightWidth = strap.offsetWidth
+      flight = document.createElement('div')
+      flight.className = 'lanyard-attachment in attached lanyard-flight'
+      flight.setAttribute('aria-hidden', 'true')
+      flight.setAttribute('inert', '')
+      flight.style.setProperty('--strap-px', String(wireLength))
+      flightSwing = strap.cloneNode(true) as HTMLDivElement
+      flightSwing.style.width = flightWidth + 'px'
+      flightCard = flightSwing.querySelector<HTMLElement>('.id2')
+      if (flightCard) flightCard.style.width = cardEl.offsetWidth + 'px'
+      flight.appendChild(flightSwing)
+      document.body.appendChild(flight)
+      strap.classList.add('lanyard-travel-source')
+    }
+    const endFlight = () => {
+      flight?.remove()
+      flight = flightSwing = flightCard = null
+      strap.classList.remove('lanyard-travel-source')
+    }
     const render = () => {
-      strap.style.transform = `rotate(${angle}deg)`
-      strap.style.setProperty('--lanyard-pull', `${pull}px`)
-      strap.style.setProperty('--lanyard-scale', String(1 + pull / wireLength))
-      cardEl.style.transform = `rotate(${cardAngle}deg)`
+      const rotation = `rotate(${angle}deg)`
+      const extension = `${pull}px`
+      const scale = String(1 + pull / wireLength)
+      const tilt = `rotate(${cardAngle}deg)`
+      strap.style.transform = rotation
+      strap.style.setProperty('--lanyard-pull', extension)
+      strap.style.setProperty('--lanyard-scale', scale)
+      cardEl.style.transform = tilt
+      if (flightSwing) {
+        flightSwing.style.left = (pivotX - flightWidth / 2) + 'px'
+        flightSwing.style.top = pivotY + 'px'
+        flightSwing.style.transform = rotation
+        flightSwing.style.setProperty('--lanyard-pull', extension)
+        flightSwing.style.setProperty('--lanyard-scale', scale)
+        if (flightCard) flightCard.style.transform = tilt
+      }
+    }
+    const coordinates = () => {
+      const x = pointerX - pivotX
+      const y = Math.max(40, pointerY - pivotY)
+      return { radius: Math.hypot(x, y), angle: -Math.atan2(x, y) * 180 / Math.PI }
+    }
+    const followPointer = (now: number) => {
+      const point = coordinates()
+      const nextPull = clamp(startPull + point.radius - startRadius, -12, maxPull)
+      const nextAngle = clamp(startAngle + point.angle - startPointerAngle, -65, 65)
+      if (Math.abs(nextPull - pull) + Math.abs(nextAngle - angle) < .001) return
+      const dt = clamp((now - lastMove) / (1000 / 60), .35, 4)
+      vel = clamp((nextAngle - angle) / dt, -6, 6)
+      pullVel = clamp((nextPull - pull) / dt, -22, 22)
+      lastMove = now
+      angle = nextAngle
+      pull = nextPull
+    }
+    // Hold at the viewport edge to scroll across the entire document.
+    const edgeScroll = (dt: number) => {
+      const h = window.innerHeight
+      const edge = Math.min(120, h * .24)
+      const bottom = clamp((pointerY - (h - edge)) / edge, 0, 1)
+      const top = clamp((edge - pointerY) / edge, 0, 1)
+      const speed = 22 * (bottom * bottom - top * top)
+      if (Math.abs(speed) > .1) window.scrollBy(0, speed * dt)
     }
 
-    // Advance both degrees of freedom with damped springs at a refresh-rate
-    // independent rate. No layout reads or React renders in the animation loop.
+    // Damped spring integration at a refresh-rate independent rate.
     const tick = (now: number) => {
       const dt = clamp((now - lastFrame) / (1000 / 60), 0.01, 2.5)
       lastFrame = now
+      if (dragging) {
+        edgeScroll(dt)
+        refreshAnchor()
+        followPointer(now)
+      } else if (flight) refreshAnchor()
       const steps = Math.ceil(dt)
       const h = dt / steps
       for (let i = 0; i < steps; i++) {
         if (!dragging) {
           vel = (vel - angle * .012 * h) * Math.pow(arrivalSwing ? .95 : .965, h)
-          angle += vel * h
-          pullVel = (pullVel - pull * .075 * h) * Math.pow(.89, h)
-          pull = clamp(pull + pullVel * h, -Math.min(24, wireLength * .14), maxPull)
+          angle = clamp(angle + vel * h, -65, 65)
+          // Long pulls retract quickly, but slow as they approach the anchor.
+          const speedLimit = Math.min(165, Math.max(18, Math.max(0, pull) * .17))
+          pullVel = clamp((pullVel - pull * .075 * h) * Math.pow(.89, h), -speedLimit, speedLimit)
+          const minPull = -Math.min(24, wireLength * .14)
+          pull = clamp(pull + pullVel * h, minPull, maxPull)
+          if (pull === minPull && pullVel < 0) pullVel *= -.25
           if (pull === maxPull && pullVel > 0) pullVel = 0
         }
         const target = reducedMotion.matches ? 0 : clamp(-vel * 2.5, -12, 12)
@@ -60,6 +139,7 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
       if (!dragging && Math.abs(angle) + Math.abs(vel) + Math.abs(pull) + Math.abs(pullVel) + Math.abs(cardAngle) + Math.abs(cardVel) < .15) {
         angle = vel = pull = pullVel = cardAngle = cardVel = 0
         render()
+        endFlight()
         running = false
         raf = 0
         return
@@ -73,23 +153,15 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
       lastFrame = performance.now()
       raf = requestAnimationFrame(tick)
     }
-    const coordinates = (e: PointerEvent) => {
-      const x = e.clientX - pivotX
-      const y = Math.max(40, e.clientY - pivotY)
-      return { radius: Math.hypot(x, y), angle: -Math.atan2(x, y) * 180 / Math.PI }
-    }
     const down = (e: PointerEvent) => {
       if (!attached || dragging || e.button !== 0) return
       e.preventDefault()
-      const r = pivot.getBoundingClientRect()
-      pivotX = r.left + r.width / 2
-      pivotY = r.top
+      refreshAnchor()
       wireLength = Math.max(1, wire.offsetHeight)
-      const compact = window.matchMedia('(max-width: 767px)').matches
-      const section = strap.closest('.about')?.getBoundingClientRect()
-      const room = section ? section.bottom - cardEl.getBoundingClientRect().bottom + pull - 20 : 96
-      maxPull = Math.max(24, Math.min(compact ? 72 : 96, room))
-      const point = coordinates(e)
+      maxPull = Math.max(96, document.documentElement.scrollHeight - (pivotY + window.scrollY) + window.innerWidth)
+      pointerX = e.clientX
+      pointerY = e.clientY
+      const point = coordinates()
       startRadius = point.radius
       startPointerAngle = point.angle
       startAngle = angle
@@ -100,41 +172,48 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
       dragging = true
       pointerId = e.pointerId
       unit.setPointerCapture(e.pointerId)
-      if (!reducedMotion.matches) start()
+      beginFlight()
+      document.documentElement.classList.add('lanyard-drag-active')
+      render()
+      start()
     }
     const move = (e: PointerEvent) => {
       if (!dragging || e.pointerId !== pointerId) return
-      const point = coordinates(e)
-      const radial = point.radius - startRadius
-      const nextPull = clamp(startPull + radial * .85 / (1 + Math.max(0, radial) * .4 / maxPull), -12, maxPull)
-      const nextAngle = clamp(startAngle + point.angle - startPointerAngle, -40, 40)
-      const now = performance.now()
-      const dt = clamp((now - lastMove) / (1000 / 60), .35, 4)
-      vel = clamp((nextAngle - angle) / dt, -6, 6)
-      pullVel = clamp((nextPull - pull) / dt, -14, 14)
-      lastMove = now
-      angle = nextAngle
-      pull = nextPull
+      pointerX = e.clientX
+      pointerY = e.clientY
+      refreshAnchor()
+      followPointer(performance.now())
       render()
     }
-    const up = (e: PointerEvent) => {
-      if (!dragging || e.pointerId !== pointerId) return
+    const release = (cancelled: boolean) => {
+      if (!dragging) return
       dragging = false
+      const id = pointerId
       pointerId = null
-      if (unit.hasPointerCapture(e.pointerId)) unit.releasePointerCapture(e.pointerId)
-      if (performance.now() - lastMove > 85 || e.type !== 'pointerup') vel = pullVel = 0
+      document.documentElement.classList.remove('lanyard-drag-active')
+      if (id !== null && unit.hasPointerCapture(id)) unit.releasePointerCapture(id)
+      if (performance.now() - lastMove > 85 || cancelled) vel = pullVel = 0
       if (reducedMotion.matches) {
         cancelAnimationFrame(raf)
         running = false
+        raf = 0
         angle = vel = pull = pullVel = cardAngle = cardVel = 0
         render()
+        endFlight()
       } else start()
     }
+    const up = (e: PointerEvent) => {
+      if (e.pointerId === pointerId) release(e.type !== 'pointerup')
+    }
+    const cancelDrag = () => release(true)
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') cancelDrag() }
     unit.addEventListener('pointerdown', down)
     unit.addEventListener('pointermove', move)
     unit.addEventListener('pointerup', up)
     unit.addEventListener('pointercancel', up)
     unit.addEventListener('lostpointercapture', up)
+    window.addEventListener('blur', cancelDrag)
+    window.addEventListener('keydown', onKey)
 
     const finishAttachment = () => {
       if (attached) return
@@ -173,6 +252,10 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
       unit.removeEventListener('animationend', onAttachmentEnd)
       clearTimeout(kick)
       cancelAnimationFrame(raf)
+      window.removeEventListener('blur', cancelDrag)
+      window.removeEventListener('keydown', onKey)
+      document.documentElement.classList.remove('lanyard-drag-active')
+      endFlight()
       unit.removeEventListener('pointerdown', down)
       unit.removeEventListener('pointermove', move)
       unit.removeEventListener('pointerup', up)
