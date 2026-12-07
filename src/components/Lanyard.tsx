@@ -404,17 +404,38 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
       const initialY = Math.min(-length - unit.offsetHeight - tiltClearance,
         sectionTop - badgeBottom - tiltClearance)
       const startedAt = performance.now()
-      // A fast gravity-like fall followed by one continuous damped
-      // oscillation. Match the impact velocity instead of restarting a
-      // smoothstep at every bounce (which made the badge visibly hesitate).
+      // A quick gravity-like entrance, then a visible elastic recoil.
+      // The card and its attached cable are updated together each frame.
       const dropMs = 450
-      const settleMs = 350
+      const settleMs = 680
       const exponent = 1.75
-      const impactVelocity = -initialY * exponent / dropMs
-      // A stiffer spring for larger badges limits overshoot without
-      // introducing a discontinuity at the instant the cable becomes taut.
-      const omega = Math.max(.064, impactVelocity / 34)
-      const damping = .018
+      // Use a short, bounded elastic extension followed by two distinct
+      // upward rebounds. Do not derive frequency from the offscreen drop
+      // distance: on a tall badge that made the rebound too fast to see.
+      const recoil = [
+        { t: 0, y: 0, v: .64 },
+        { t: 48, y: 16, v: 0 },
+        { t: 188, y: -32, v: 0 },
+        { t: 302, y: 7, v: 0 },
+        { t: 423, y: -11, v: 0 },
+        { t: 520, y: 2.5, v: 0 },
+        { t: settleMs, y: 0, v: 0 },
+      ]
+      // Piecewise cubic Hermite interpolation has matching derivatives
+      // at every junction. Positive y stretches the cable; negative y
+      // lifts the badge and gives that same cable visible slack.
+      const bounceY = (t: number) => {
+        const i = recoil.findIndex(p => p.t > t)
+        if (i < 1) return 0
+        const a = recoil[i - 1], b = recoil[i]
+        const span = b.t - a.t
+        const u = clamp((t - a.t) / span, 0, 1)
+        const u2 = u * u, u3 = u2 * u
+        return (2 * u3 - 3 * u2 + 1) * a.y
+          + (u3 - 2 * u2 + u) * span * a.v
+          + (-2 * u3 + 3 * u2) * b.y
+          + (u3 - u2) * span * b.v
+      }
       const ease = (t: number) => t * t * (3 - 2 * t)
       drawEntrance(initialX, initialY, initialTilt)
       setShown(true)
@@ -437,14 +458,12 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
             return
           }
           // Fade the last fraction to zero with zero terminal velocity.
-          const taper = 1 - ease(clamp((t - 220) / (settleMs - 220), 0, 1))
-          const envelope = Math.exp(-damping * t) * taper
-          const wave = Math.sin(omega * t)
-          const y = impactVelocity / omega * envelope * wave
+          const taper = 1 - ease(clamp((t - 480) / (settleMs - 480), 0, 1))
+          const y = bounceY(t)
           // Start the sideways recoil at the exact landing position and
           // angle, with zero lateral velocity for a seamless handoff.
-          const swingFrequency = .021
-          const swingDamping = .012
+          const swingFrequency = .014
+          const swingDamping = .0065
           const swingEnvelope = Math.exp(-swingDamping * t) * taper
           const swingWave = Math.cos(swingFrequency * t) +
             (swingDamping / swingFrequency) * Math.sin(swingFrequency * t)
