@@ -784,3 +784,6 @@ html{scroll-padding-top:calc(var(--nav-height) + 10px + env(safe-area-inset-top,
   html::-webkit-scrollbar-track,html::-webkit-scrollbar-corner{background:Canvas}
   html::-webkit-scrollbar-thumb,html::-webkit-scrollbar-thumb:hover,html::-webkit-scrollbar-thumb:active{background:ButtonText;border-color:Canvas}
 }
+
+/* Brand wordmarks remain interactive without accidental text selection. */
+.end-wordmark,.end-wordmark *,.signature-mark,.signature-mark *{-webkit-user-select:none;user-select:none}
