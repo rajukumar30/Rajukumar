@@ -276,7 +276,7 @@ nav.menu a.l{font-weight:800;font-size:clamp(40px,10.5vw,72px);line-height:1.22;
 @media(min-width:820px){.step{max-width:560px}}
 .stat b span{font:inherit;color:inherit;display:inline}
 .ti{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;max-width:420px}
-@media(max-width:480px){.ti{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 8px;max-width:340px}}
+@media(max-width:480px){.ti{grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;max-width:420px}.ti figcaption{font-size:clamp(7px,2vw,9px);letter-spacing:.05em}}
 .ti svg{width:min(54px,100%);height:auto;aspect-ratio:1;margin:0 auto}
 .proc h2{text-wrap:balance}
 .about .stat b span{color:var(--red)}

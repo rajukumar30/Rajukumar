@@ -102,10 +102,6 @@
         "label": "Spring"
       },
       {
-        "icon": "services",
-        "label": "Services"
-      },
-      {
         "icon": "sql",
         "label": "SQL"
       },
@@ -120,17 +116,9 @@
       {
         "icon": "react",
         "label": "React"
-      },
-      {
-        "icon": "nextjs",
-        "label": "Next.js"
-      },
-      {
-        "icon": "typescript",
-        "label": "TypeScript"
       }
     ],
-    "also": "Also: Hibernate/JPA · Redis · MySQL · PostgreSQL · Jenkins · Kubernetes · AWS · Dynatrace · Spring Security + JWT · JUnit + Mockito"
+    "also": "Also: Microservices · Hibernate/JPA · Redis · MySQL · PostgreSQL · Jenkins · Kubernetes · AWS · Dynatrace · Spring Security + JWT · JUnit + Mockito · Next.js · TypeScript · JavaScript · HTML · CSS"
   },
   "card": {
     "label": "Developer Access Pass",
