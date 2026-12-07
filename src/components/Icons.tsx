@@ -40,6 +40,28 @@ export const techIcons: Record<string, ReactNode> = {
       <path d="M4 42h54c-1 11-12 17-27 17S6 53 4 42z" />
     </>
   ),
+  react: (
+    <>
+      <g fill="none" stroke="#000" strokeWidth={3.2}>
+        <ellipse cx="32" cy="32" rx="28" ry="10" />
+        <ellipse cx="32" cy="32" rx="28" ry="10" transform="rotate(60 32 32)" />
+        <ellipse cx="32" cy="32" rx="28" ry="10" transform="rotate(120 32 32)" />
+      </g>
+      <circle cx="32" cy="32" r="5" />
+    </>
+  ),
+  nextjs: (
+    <>
+      <circle cx="32" cy="32" r="29" />
+      <path d="M19 46V18L47 48M45 18V35" fill="none" stroke="var(--red)" strokeWidth={4.5} strokeLinecap="square" />
+    </>
+  ),
+  typescript: (
+    <>
+      <rect x="4" y="4" width="56" height="56" rx="5" />
+      <path d="M13 29H34M23.5 29V51M51 31C42 24 34 34 43 39L47 41C57 47 46 56 36 49" fill="none" stroke="var(--red)" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" />
+    </>
+  ),
 }
 
 const Grid = () => (
