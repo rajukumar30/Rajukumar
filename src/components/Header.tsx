@@ -43,11 +43,15 @@ export default function Header({ brand, menu, cta, email, homeHref = "#top" }: P
     const onScroll = () => setScrolled(window.scrollY > 60)
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
     onScroll()
+    const desktop = window.matchMedia('(min-width: 1024px)')
+    const onDesktop = () => { if (desktop.matches) setOpen(false) }
+    desktop.addEventListener('change', onDesktop)
     window.addEventListener('resize', measureOrigin)
     window.addEventListener('scroll', onScroll, { passive: true })
     window.addEventListener('keydown', onKey)
     document.fonts?.ready.then(measureOrigin)
     return () => {
+      desktop.removeEventListener('change', onDesktop)
       window.removeEventListener('resize', measureOrigin)
       window.removeEventListener('scroll', onScroll)
       window.removeEventListener('keydown', onKey)
@@ -72,6 +76,10 @@ export default function Header({ brand, menu, cta, email, homeHref = "#top" }: P
           {brand}
           <i ref={dot} />
         </a>
+        <nav className="desktop-nav" aria-label="Desktop navigation">
+          {menu.map(item => <a key={item.href} href={item.href}>{item.label}</a>)}
+        </nav>
+        <a className="desktop-hire" href={`mailto:${email}`}>{cta}</a>
         <button className="burger" type="button" aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} onClick={toggle}>
           <span />
           <span />

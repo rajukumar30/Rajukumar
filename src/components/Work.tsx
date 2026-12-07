@@ -34,8 +34,11 @@ export default function Work({ projects, experience }: { projects: SiteContent['
       <div className="wrap">
         <span className="tag">{projects.tag}</span>
         <h2 className="rv">{projects.title}</h2>
-        <p className="it rv">{projects.tagline}</p>
-        <div className="cards">{featured.map(p => <ProjectCard key={p.title} project={p} />)}</div>
+        <div className="selected-intro">
+          <p className="it rv">{projects.tagline}</p>
+          <p className="selected-note rv">Always building, always learning.</p>
+        </div>
+        <div className="cards home-project-cards">{featured.map(p => <ProjectCard key={p.title} project={p} />)}</div>
         <div className="project-all-action">
           <a className="project-all-link" href="/projects">View All Projects</a>
         </div>

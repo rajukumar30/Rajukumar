@@ -15,6 +15,11 @@ export default function Process({ process }: { process: SiteContent['process'] }
     const tl = timeline.current!
     const fill = tl.querySelector<HTMLElement>('.fill')!
     const steps = Array.from(tl.querySelectorAll<HTMLElement>('.step'))
+    const curve = tl.querySelector<SVGPathElement>('.curve-track')!
+    const ink = tl.querySelector<SVGPathElement>('.curve-progress')!
+    const desktop = window.matchMedia('(min-width: 1024px)')
+    let curveData = ''
+    let curveLength = 0
 
     // The line and the cards share one progress value. Read untransformed
     // layout positions so a card's reveal/rotation never changes its trigger.
@@ -26,19 +31,46 @@ export default function Process({ process }: { process: SiteContent['process'] }
       frame = 0
       const H = window.innerHeight
       const r = tl.getBoundingClientRect()
-      const progress = Math.min(Math.max(H * 0.6 - r.top, 0), tl.clientHeight)
+      const wide = desktop.matches
+      const progress = Math.min(Math.max(H * (wide ? 0.76 : 0.6) - r.top, 0), tl.clientHeight)
       const reduced = reducedMotion.matches
       const positions = steps.map((el) => {
         const top = el.offsetTop
         const height = el.offsetHeight
         const pin = getComputedStyle(el, '::after')
         const pinCenter = (parseFloat(pin.top) || 0) + (parseFloat(pin.height) || 0) / 2
-        return { el, top, height, pinCenter }
+        return { el, top, height, pinCenter, x: el.offsetLeft + el.offsetWidth / 2 }
       })
 
       // No independent CSS height easing: the rendered line reaches the
       // same position in the same frame as a newly activated card.
       fill.style.height = `${reduced ? tl.clientHeight : progress}px`
+      if (wide && positions.length) {
+        // A continuous cubic curve joins the actual pin centers behind alternating cards.
+        const points = [{ x: tl.clientWidth / 2, y: 0 },
+          ...positions.map(p => ({ x: p.x, y: p.top + p.pinCenter })),
+          { x: tl.clientWidth / 2, y: tl.clientHeight }]
+        const d = points.slice(1).reduce((path, point, i) => {
+          const prev = points[i]
+          const mid = (prev.y + point.y) / 2
+          return path + ' C ' + prev.x + ' ' + mid + ', ' + point.x + ' ' + mid + ', ' + point.x + ' ' + point.y
+        }, 'M ' + points[0].x + ' ' + points[0].y)
+        if (d !== curveData) {
+          curveData = d
+          curve.setAttribute('d', d)
+          ink.setAttribute('d', d)
+          curveLength = ink.getTotalLength()
+          ink.style.strokeDasharray = String(curveLength)
+        }
+        // Find the path length at the current scroll height (curve y is monotone).
+        let lo = 0, hi = curveLength
+        for (let n = 0; n < 16; n++) {
+          const mid = (lo + hi) / 2
+          if (ink.getPointAtLength(mid).y < progress) lo = mid
+          else hi = mid
+        }
+        ink.style.strokeDashoffset = String(reduced ? 0 : Math.max(0, curveLength - hi))
+      }
       positions.forEach(({ el, top, height, pinCenter }, i) => {
         const reached = reduced || progress >= top + pinCenter
         const viewportTop = r.top + top
@@ -101,6 +133,10 @@ export default function Process({ process }: { process: SiteContent['process'] }
               <p>{s.text}</p>
             </div>
           ))}
+          <svg className="process-curve" aria-hidden="true">
+            <path className="curve-track" />
+            <path className="curve-progress" />
+          </svg>
         </div>
         <div className="hand rv">
           {process.closing}
