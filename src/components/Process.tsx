@@ -104,8 +104,8 @@ export default function Process({ process }: { process: SiteContent['process'] }
         </div>
         <div className="hand rv">
           {process.closing}
-          <svg width="48" height="18" viewBox="0 0 48 18" aria-hidden="true">
-            <path className="rds" d="M4 3c10 13 28 13 38 2M37 1l6 4-8 4" fill="none" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
+          <svg width="56" height="26" viewBox="0 0 56 26" aria-hidden="true">
+            <path className="rds" d="M4 5C16 21 34 20 48 6M37 6L48 6L48 17" fill="none" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </div>
       </div>
