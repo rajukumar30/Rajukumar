@@ -13,78 +13,135 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
   const plate = useRef<HTMLDivElement>(null)
   const landing = useRef<HTMLSpanElement>(null)
   const [shown, setShown] = useState(false)
+  const [ready, setReady] = useState(false)
 
   useEffect(() => {
     const strap = swing.current!
     const cardEl = plate.current!
+    const unit = cardEl.parentElement!
+    const wire = strap.querySelector<HTMLElement>('.strap')!
     const pivot = strap.parentElement!
-    let angle = 0
-    let vel = 0
-    let dragging = false
-    let running = false
-    let cardAngle = 0
-    let cardVel = 0
-    let raf = 0
-    let kick = 0
-    let attached = false
-    let arrivalSwing = false
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n))
+    let angle = 0, vel = 0, pull = 0, pullVel = 0
+    let cardAngle = 0, cardVel = 0
+    let dragging = false, running = false, attached = false, arrivalSwing = false
+    let raf = 0, kick = 0, lastFrame = 0, lastMove = 0
+    let pointerId: number | null = null
+    let startAngle = 0, startPull = 0, startRadius = 0, startPointerAngle = 0
+    let pivotX = 0, pivotY = 0, maxPull = 96, wireLength = 150
 
-    const tick = () => {
-      if (!dragging) {
-        vel += -angle * 0.012
-        vel *= arrivalSwing ? 0.95 : 0.985
-        angle += vel
-      }
-      const target = Math.max(-16, Math.min(16, -vel * 3))
-      cardVel += (target - cardAngle) * 0.1
-      cardVel *= 0.82
-      cardAngle += cardVel
+    const render = () => {
       strap.style.transform = `rotate(${angle}deg)`
+      strap.style.setProperty('--lanyard-pull', `${pull}px`)
+      strap.style.setProperty('--lanyard-scale', String(1 + pull / wireLength))
       cardEl.style.transform = `rotate(${cardAngle}deg)`
-      if (dragging || Math.abs(angle) > 0.05 || Math.abs(vel) > 0.05 || Math.abs(cardAngle) > 0.05) raf = requestAnimationFrame(tick)
-      else running = false
+    }
+
+    // Advance both degrees of freedom with damped springs at a refresh-rate
+    // independent rate. No layout reads or React renders in the animation loop.
+    const tick = (now: number) => {
+      const dt = clamp((now - lastFrame) / (1000 / 60), 0.01, 2.5)
+      lastFrame = now
+      const steps = Math.ceil(dt)
+      const h = dt / steps
+      for (let i = 0; i < steps; i++) {
+        if (!dragging) {
+          vel = (vel - angle * .012 * h) * Math.pow(arrivalSwing ? .95 : .965, h)
+          angle += vel * h
+          pullVel = (pullVel - pull * .075 * h) * Math.pow(.89, h)
+          pull = clamp(pull + pullVel * h, -Math.min(24, wireLength * .14), maxPull)
+          if (pull === maxPull && pullVel > 0) pullVel = 0
+        }
+        const target = reducedMotion.matches ? 0 : clamp(-vel * 2.5, -12, 12)
+        cardVel = (cardVel + (target - cardAngle) * .1 * h) * Math.pow(.82, h)
+        cardAngle += cardVel * h
+      }
+      if (!dragging && Math.abs(angle) + Math.abs(vel) + Math.abs(pull) + Math.abs(pullVel) + Math.abs(cardAngle) + Math.abs(cardVel) < .15) {
+        angle = vel = pull = pullVel = cardAngle = cardVel = 0
+        render()
+        running = false
+        raf = 0
+        return
+      }
+      render()
+      raf = requestAnimationFrame(tick)
     }
     const start = () => {
-      if (!running) {
-        running = true
-        raf = requestAnimationFrame(tick)
-      }
+      if (running) return
+      running = true
+      lastFrame = performance.now()
+      raf = requestAnimationFrame(tick)
     }
-    const follow = (e: PointerEvent) => {
-      const r = pivot.getBoundingClientRect()
-      // Negative: CSS rotate() is clockwise, which swings the bottom of the card to the left.
-      let next = (-Math.atan2(e.clientX - (r.left + r.width / 2), Math.max(60, e.clientY - r.top)) * 180) / Math.PI
-      next = Math.max(-40, Math.min(40, next))
-      vel = next - angle
-      angle = next
+    const coordinates = (e: PointerEvent) => {
+      const x = e.clientX - pivotX
+      const y = Math.max(40, e.clientY - pivotY)
+      return { radius: Math.hypot(x, y), angle: -Math.atan2(x, y) * 180 / Math.PI }
     }
     const down = (e: PointerEvent) => {
-      if (!attached) return
+      if (!attached || dragging || e.button !== 0) return
+      e.preventDefault()
+      const r = pivot.getBoundingClientRect()
+      pivotX = r.left + r.width / 2
+      pivotY = r.top
+      wireLength = Math.max(1, wire.offsetHeight)
+      const compact = window.matchMedia('(max-width: 767px)').matches
+      const section = strap.closest('.about')?.getBoundingClientRect()
+      const room = section ? section.bottom - cardEl.getBoundingClientRect().bottom + pull - 20 : 96
+      maxPull = Math.max(24, Math.min(compact ? 72 : 96, room))
+      const point = coordinates(e)
+      startRadius = point.radius
+      startPointerAngle = point.angle
+      startAngle = angle
+      startPull = pull
+      vel = pullVel = 0
+      lastMove = performance.now()
       arrivalSwing = false
       dragging = true
-      strap.setPointerCapture(e.pointerId)
-      follow(e)
-      start()
+      pointerId = e.pointerId
+      unit.setPointerCapture(e.pointerId)
+      if (!reducedMotion.matches) start()
     }
-    const move = (e: PointerEvent) => dragging && follow(e)
-    const up = () => {
-      if (!dragging) return
+    const move = (e: PointerEvent) => {
+      if (!dragging || e.pointerId !== pointerId) return
+      const point = coordinates(e)
+      const radial = point.radius - startRadius
+      const nextPull = clamp(startPull + radial * .85 / (1 + Math.max(0, radial) * .4 / maxPull), -12, maxPull)
+      const nextAngle = clamp(startAngle + point.angle - startPointerAngle, -40, 40)
+      const now = performance.now()
+      const dt = clamp((now - lastMove) / (1000 / 60), .35, 4)
+      vel = clamp((nextAngle - angle) / dt, -6, 6)
+      pullVel = clamp((nextPull - pull) / dt, -14, 14)
+      lastMove = now
+      angle = nextAngle
+      pull = nextPull
+      render()
+    }
+    const up = (e: PointerEvent) => {
+      if (!dragging || e.pointerId !== pointerId) return
       dragging = false
-      vel = Math.max(-6, Math.min(6, vel))
-      start()
+      pointerId = null
+      if (unit.hasPointerCapture(e.pointerId)) unit.releasePointerCapture(e.pointerId)
+      if (performance.now() - lastMove > 85 || e.type !== 'pointerup') vel = pullVel = 0
+      if (reducedMotion.matches) {
+        cancelAnimationFrame(raf)
+        running = false
+        angle = vel = pull = pullVel = cardAngle = cardVel = 0
+        render()
+      } else start()
     }
-    strap.addEventListener('pointerdown', down)
-    strap.addEventListener('pointermove', move)
-    strap.addEventListener('pointerup', up)
-    strap.addEventListener('pointercancel', up)
+    unit.addEventListener('pointerdown', down)
+    unit.addEventListener('pointermove', move)
+    unit.addEventListener('pointerup', up)
+    unit.addEventListener('pointercancel', up)
+    unit.addEventListener('lostpointercapture', up)
 
-    const unit = cardEl.parentElement!
     const finishAttachment = () => {
       if (attached) return
       clearTimeout(kick)
       attached = true
-      wrap.current?.classList.add('attached')
+      wireLength = Math.max(1, wire.offsetHeight)
+      setReady(true)
       if (!reducedMotion.matches) {
         angle = 0
         arrivalSwing = true
@@ -116,15 +173,20 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
       unit.removeEventListener('animationend', onAttachmentEnd)
       clearTimeout(kick)
       cancelAnimationFrame(raf)
-      strap.removeEventListener('pointerdown', down)
-      strap.removeEventListener('pointermove', move)
-      strap.removeEventListener('pointerup', up)
-      strap.removeEventListener('pointercancel', up)
+      unit.removeEventListener('pointerdown', down)
+      unit.removeEventListener('pointermove', move)
+      unit.removeEventListener('pointerup', up)
+      unit.removeEventListener('pointercancel', up)
+      unit.removeEventListener('lostpointercapture', up)
+      strap.style.removeProperty('--lanyard-pull')
+      strap.style.removeProperty('--lanyard-scale')
+      strap.style.removeProperty('transform')
+      cardEl.style.removeProperty('transform')
     }
   }, [])
 
   return (
-    <div className={`lan lanyard-attachment${shown ? ' in' : ''}`} ref={wrap}>
+    <div className={`lan lanyard-attachment${shown ? ' in' : ''}${ready ? ' attached' : ''}`} ref={wrap}>
       <div>
         <div className="swing" ref={swing}>
           <span className="lanyard-landing" ref={landing} aria-hidden="true" />

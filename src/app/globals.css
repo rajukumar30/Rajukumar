@@ -841,3 +841,17 @@ html{scroll-padding-top:calc(var(--nav-height) + 10px + env(safe-area-inset-top,
   .lanyard-attachment .strap,.lanyard-attachment .ring2,.lanyard-attachment .lanyard-card-unit{animation:none!important;transform:none!important;opacity:1!important}
   .lanyard-attachment .dh{opacity:1}
 }
+
+/* After the entrance animation, the same live extension drives all three
+   connected parts. Only the badge captures touch gestures; the page still
+   scrolls normally everywhere around it. */
+.lanyard-attachment.attached .swing{cursor:default;--lanyard-pull:0px;--lanyard-scale:1}
+.lanyard-attachment.attached .lanyard-card-unit{cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;animation:none;opacity:1;transform:translateY(var(--lanyard-pull))}
+.lanyard-attachment.attached .lanyard-card-unit:active{cursor:grabbing}
+.lanyard-attachment.attached .strap{animation:none;transform:scaleY(var(--lanyard-scale))}
+.lanyard-attachment.attached .ring2{animation:none;opacity:1;transform:translateY(var(--lanyard-pull))}
+.lanyard-attachment.attached .swing:active{cursor:default}
+@media(prefers-reduced-motion:reduce){
+  .lanyard-attachment.attached .strap{transform:scaleY(var(--lanyard-scale))!important}
+  .lanyard-attachment.attached .ring2,.lanyard-attachment.attached .lanyard-card-unit{transform:translateY(var(--lanyard-pull))!important}
+}
