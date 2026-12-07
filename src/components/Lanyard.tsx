@@ -36,6 +36,7 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
     let flightSwing: HTMLDivElement | null = null
     let flightCard: HTMLElement | null = null
     let flightWidth = 0
+    let camera: { from: number; home: number; initialReach: number; expected: number } | null = null
 
     const refreshAnchor = () => {
       const r = pivot.getBoundingClientRect()
@@ -113,6 +114,46 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
       if (Math.abs(speed) > .1) window.scrollBy(0, speed * dt)
     }
 
+    // Track the projected vertical distance of the badge from its resting
+    // point. The camera follows the same spring, but never follows its
+    // overshoot: the final bounce belongs to the card, not the viewport.
+    const verticalReach = () => Math.max(0, (unit.offsetTop + pull) * Math.cos(angle * Math.PI / 180) - unit.offsetTop)
+    const stopCamera = () => { camera = null }
+    const startCamera = () => {
+      if (reducedMotion.matches || !flight) return
+      refreshAnchor()
+      const from = window.scrollY
+      const headerBottom = Math.max(0, header?.getBoundingClientRect().bottom ?? 0)
+      const restTop = pivotY + from + unit.offsetTop + cardEl.offsetTop
+      const freeSpace = Math.max(0, window.innerHeight - headerBottom - cardEl.offsetHeight)
+      const home = clamp(restTop - headerBottom - Math.min(32, freeSpace * .22), 0,
+        Math.max(0, document.documentElement.scrollHeight - window.innerHeight))
+      const initialReach = verticalReach()
+      // Ordinary short pulls within About do not move the visitor's screen.
+      if (from - home < 80 || initialReach < 40) return
+      camera = { from, home, initialReach, expected: from }
+    }
+    const followReturn = (settled = false) => {
+      if (!camera) return
+      if (reducedMotion.matches || document.body.classList.contains('open')) {
+        stopCamera()
+        return
+      }
+      // External scroll (including scrollbar and assistive input) wins.
+      if (Math.abs(window.scrollY - camera.expected) > 3) {
+        stopCamera()
+        return
+      }
+      const remaining = settled ? 0 : clamp(verticalReach() / camera.initialReach, 0, 1)
+      const next = Math.max(camera.home, Math.min(window.scrollY, camera.home + (camera.from - camera.home) * remaining))
+      if (Math.abs(window.scrollY - next) >= .5) {
+        window.scrollTo({ top: next, behavior: 'instant' as ScrollBehavior })
+        camera.expected = window.scrollY
+        refreshAnchor()
+      }
+      if (settled || Math.abs(window.scrollY - camera.home) < 1) stopCamera()
+    }
+
     // Damped spring integration at a refresh-rate independent rate.
     const tick = (now: number) => {
       const dt = clamp((now - lastFrame) / (1000 / 60), 0.01, 2.5)
@@ -142,12 +183,14 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
       }
       if (!dragging && Math.abs(angle) + Math.abs(vel) + Math.abs(pull) + Math.abs(pullVel) + Math.abs(cardAngle) + Math.abs(cardVel) < .15) {
         angle = vel = pull = pullVel = cardAngle = cardVel = 0
+        followReturn(true)
         render()
         endFlight()
         running = false
         raf = 0
         return
       }
+      if (!dragging) followReturn()
       render()
       raf = requestAnimationFrame(tick)
     }
@@ -160,6 +203,7 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
     const down = (e: PointerEvent) => {
       if (!attached || dragging || e.button !== 0) return
       e.preventDefault()
+      stopCamera()
       refreshAnchor()
       wireLength = Math.max(1, wire.offsetHeight)
       maxPull = Math.max(96, document.documentElement.scrollHeight - (pivotY + window.scrollY) + window.innerWidth)
@@ -197,6 +241,7 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
       document.documentElement.classList.remove('lanyard-drag-active')
       if (id !== null && unit.hasPointerCapture(id)) unit.releasePointerCapture(id)
       if (performance.now() - lastMove > 85 || cancelled) vel = pullVel = 0
+      if (!cancelled) startCamera()
       if (reducedMotion.matches) {
         cancelAnimationFrame(raf)
         running = false
@@ -209,8 +254,15 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
     const up = (e: PointerEvent) => {
       if (e.pointerId === pointerId) release(e.type !== 'pointerup')
     }
-    const cancelDrag = () => release(true)
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') cancelDrag() }
+    const cancelDrag = () => { stopCamera(); release(true) }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') cancelDrag()
+      else if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ', 'Tab'].includes(e.key)) stopCamera()
+    }
+    const onManualScroll = () => stopCamera()
+    const onScroll = () => {
+      if (camera && Math.abs(window.scrollY - camera.expected) > 3) stopCamera()
+    }
     unit.addEventListener('pointerdown', down)
     unit.addEventListener('pointermove', move)
     unit.addEventListener('pointerup', up)
@@ -218,6 +270,10 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
     unit.addEventListener('lostpointercapture', up)
     window.addEventListener('blur', cancelDrag)
     window.addEventListener('keydown', onKey)
+    window.addEventListener('wheel', onManualScroll, { passive: true, capture: true })
+    window.addEventListener('touchstart', onManualScroll, { passive: true, capture: true })
+    window.addEventListener('pointerdown', onManualScroll, { passive: true, capture: true })
+    window.addEventListener('scroll', onScroll, { passive: true })
 
     const finishAttachment = () => {
       if (attached) return
@@ -258,6 +314,11 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
       cancelAnimationFrame(raf)
       window.removeEventListener('blur', cancelDrag)
       window.removeEventListener('keydown', onKey)
+      window.removeEventListener('wheel', onManualScroll, true)
+      window.removeEventListener('touchstart', onManualScroll, true)
+      window.removeEventListener('pointerdown', onManualScroll, true)
+      window.removeEventListener('scroll', onScroll)
+      stopCamera()
       document.documentElement.classList.remove('lanyard-drag-active')
       endFlight()
       unit.removeEventListener('pointerdown', down)
