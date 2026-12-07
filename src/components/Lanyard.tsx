@@ -35,7 +35,7 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
     let startX = 0, startY = 0, startAnchorY = 0
     let gripX = 0, gripY = 0, restRadius = 150
     let axis: 'pending' | 'vertical' | 'horizontal' | 'free' = 'pending'
-    let pivotX = 0, pivotY = 0, maxPull = 96, wireLength = 150
+    let pivotX = 0, pivotY = 0, anchorPageY = 0, maxPull = 96, wireLength = 150
     let pointerX = 0, pointerY = 0
     let flight: HTMLDivElement | null = null
     let flightSwing: HTMLDivElement | null = null
@@ -46,9 +46,11 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
     const refreshAnchor = () => {
       const r = pivot.getBoundingClientRect()
       pivotX = r.left + r.width / 2
-      pivotY = r.top
+      anchorPageY = r.top + window.scrollY
+      pivotY = anchorPageY - window.scrollY
     }
-    // A viewport overlay escapes the About section's overflow clipping.
+    // A document-positioned overlay escapes About clipping while scrolling
+    // with the page natively. No frame-by-frame viewport positioning.
     // Keep the original DOM in place for layout and pointer capture.
     const beginFlight = () => {
       if (flight) return
@@ -58,8 +60,7 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
       flight.setAttribute('aria-hidden', 'true')
       flight.setAttribute('inert', '')
       flight.style.setProperty('--strap-px', String(wireLength))
-      const clipBelowHeader = () => flight?.style.setProperty('--lanyard-nav-bottom', `${Math.max(0, header?.getBoundingClientRect().bottom ?? 0)}px`)
-      if (header) clipBelowHeader()
+      flight.style.height = document.documentElement.scrollHeight + 'px'
       flightSwing = strap.cloneNode(true) as HTMLDivElement
       flightSwing.style.width = flightWidth + 'px'
       flightCard = flightSwing.querySelector<HTMLElement>('.id2')
@@ -85,7 +86,13 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
       const slack = Math.sqrt(Math.max(0, rest * rest - end * end))
       const bow = slack > .1 ? slack * .48 : clamp(-vel * 2.4, -18, 18)
       const sag = slack * .58
-      path.setAttribute('d', `M ${center} 0 C ${center + bow} ${end / 3 + sag}, ${center + bow * .65} ${end * 2 / 3 + sag}, ${center} ${end}`)
+      // Counter-rotate the first tangent so the fixed top always exits
+      // vertically, even when the lower cable swings left or right.
+      const radians = angle * Math.PI / 180
+      const lead = Math.min(44, end / 3 + sag)
+      const ax = center + Math.sin(radians) * lead
+      const ay = Math.cos(radians) * lead
+      path.setAttribute('d', `M ${center} 0 C ${ax} ${ay}, ${center + bow * .65} ${end * 2 / 3 + sag}, ${center} ${end}`)
     }
     const render = () => {
       const rotation = `rotate(${angle}deg)`
@@ -98,9 +105,8 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
       cardEl.style.transform = tilt
       drawLiveCable(strap)
       if (flightSwing) {
-        if (header) flight?.style.setProperty('--lanyard-nav-bottom', `${Math.max(0, header.getBoundingClientRect().bottom)}px`)
         flightSwing.style.left = (pivotX - flightWidth / 2) + 'px'
-        flightSwing.style.top = pivotY + 'px'
+        flightSwing.style.top = anchorPageY + 'px'
         flightSwing.style.transform = rotation
         flightSwing.style.setProperty('--lanyard-pull', extension)
         flightSwing.style.setProperty('--lanyard-scale', scale)
@@ -148,7 +154,7 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
       const bottom = clamp((pointerY - (h - edge)) / edge, 0, 1)
       const top = clamp((edge - pointerY) / edge, 0, 1)
       const speed = 22 * (bottom * bottom - top * top)
-      if (Math.abs(speed) > .1) window.scrollBy(0, speed * dt)
+      if (axis !== 'pending' && Math.abs(speed) > .1) window.scrollBy({ top: speed * dt, behavior: 'instant' as ScrollBehavior })
     }
 
     // Track the projected vertical distance of the badge from its resting
@@ -344,12 +350,10 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
       wireLength = Math.max(1, wire.offsetHeight)
       setReady(true)
       drawLiveCable(strap)
-      if (!reducedMotion.matches) {
-        angle = 0
-        arrivalSwing = true
-        vel = -0.75
-        start()
-      }
+      // The entrance already includes a damped rebound. Stay at rest
+      // until the visitor explicitly interacts with the card.
+      angle = vel = pull = pullVel = cardAngle = cardVel = 0
+      render()
     }
     // The ring, clip and badge are already joined. A slack cubic cable
     // bends into a U while the badge drops, then becomes taut at full reach.
@@ -366,9 +370,9 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
       // Keep the loop on one side as the badge crosses the centerline.
       // Flipping sides mid-fall would make the slack cable snap visually.
       const side = 1
-      const c1x = center + x / 3 + spread * side
+      const c1x = center
       const c2x = center + x * 2 / 3 + spread * .38 * side
-      const c1y = endY / 3 + sag
+      const c1y = Math.max(12, Math.min(54, endY / 3 + sag))
       const c2y = endY * 2 / 3 + sag
       introCable.setAttribute('d', `M ${center} 0 C ${c1x} ${c1y}, ${c2x} ${c2y}, ${endX} ${endY}`)
       strap.style.setProperty('--intro-x', `${x}px`)
@@ -503,6 +507,7 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
         <div className="dh">{card.hint}</div>
       </div>
       <style>{`
+        .lanyard-continuous.lanyard-flight { position:absolute; top:0; bottom:auto; left:0; right:0; clip-path:none; overflow:hidden; }
         .lanyard-continuous .strap { visibility:hidden!important; }
         .lanyard-continuous.in .lanyard-intro-cable { display:block; }
         .lanyard-continuous .dh { color:#240a0a!important; font-weight:700; font-size:12px; }
