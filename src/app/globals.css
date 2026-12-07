@@ -405,3 +405,51 @@ body.go .hero .ph::before{
 :root{--nav-pad:20px;--nav-height:72px}
 header,.nh{min-height:calc(var(--nav-height) + env(safe-area-inset-top,0px));padding-top:calc(var(--nav-pad) + env(safe-area-inset-top,0px));padding-bottom:var(--nav-pad)}
 html{scroll-padding-top:calc(var(--nav-height) + 10px + env(safe-area-inset-top,0px))}
+
+/* Process cards: retain the red timeline, scroll sway and reveal animations,
+   but give each card more breathing room and a quiet inset timeline pin. */
+.proc .step{
+  min-height:clamp(220px,58vw,265px);
+  padding:clamp(29px,7.5vw,42px) clamp(25px,6.4vw,38px) clamp(32px,7.5vw,44px);
+  border-radius:clamp(28px,7vw,34px);
+  box-shadow:0 22px 58px color-mix(in srgb,var(--red) 23%,transparent);
+}
+.proc .step i{
+  font-size:clamp(46px,10.5vw,56px);
+  margin-bottom:19px;
+}
+.proc .step h3{
+  font-size:clamp(24px,5.7vw,28px);
+  font-weight:700;
+  margin:0 0 17px;
+  line-height:1.2;
+}
+.proc .step p{
+  font-size:clamp(14px,3.7vw,16px);
+  font-weight:400;
+  line-height:1.72;
+  color:#fff;
+}
+.proc .step::after{
+  content:"";
+  top:clamp(22px,5.5vw,31px);
+  left:50%;
+  width:20px;
+  height:20px;
+  margin-left:-10px;
+  border:0;
+  border-radius:50%;
+  background:radial-gradient(circle at center,#a5a5a5 0 3px,#fff 3.6px 100%);
+  box-shadow:0 2px 8px #0002;
+}
+.proc .tl .fill{
+  box-shadow:0 0 18px color-mix(in srgb,var(--red) 37%,transparent);
+}
+@media(min-width:820px){
+  .proc .step{min-height:270px}
+}
+@media(prefers-reduced-motion:reduce){
+  .proc .step.rv,.proc .step.rv i,.proc .step.rv h3,.proc .step.rv p{opacity:1;transform:none}
+  .proc .step{rotate:var(--r,0deg);translate:none}
+  .proc .step::after{transform:none}
+}
