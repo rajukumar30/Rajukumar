@@ -19,8 +19,8 @@ export default function Process({ process }: { process: SiteContent['process'] }
     const ink = tl.querySelector<SVGPathElement>('.curve-progress')!
     const desktop = window.matchMedia('(min-width: 1024px)')
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
-    // Chromium/Edge can drive these animations from the browser's scroll
-    // timeline instead of scheduling JS and repainting an SVG dash every frame.
+    // Let the browser draw the line on its scroll timeline. Cards use a short
+    // time-based transition so a mouse-wheel notch cannot skip their pop-in.
     const nativeScroll = CSS.supports('animation-timeline: scroll(root block)') &&
       CSS.supports('animation-range: 100px 200px')
     const inkLayer = tl.querySelector<SVGSVGElement>('.process-curve-ink')!
@@ -61,18 +61,14 @@ export default function Process({ process }: { process: SiteContent['process'] }
         inkLayer.style.setProperty('--line-start', base + 'px')
         inkLayer.style.setProperty('--line-end', (base + height) + 'px')
         positions.forEach((p, i) => {
-          const end = base + p.top + p.pinCenter
-          const distance = Math.max(180, Math.min(300, viewport * .34))
           p.el.style.setProperty('--pin-y', p.pinCenter + 'px')
-          p.el.style.setProperty('--entry-start', (end - distance) + 'px')
-          p.el.style.setProperty('--entry-end', end + 'px')
           p.el.style.setProperty('--start-tilt', (i % 2 === 0 ? -6 : 6) + 'deg')
           p.el.style.setProperty('--end-tilt', (i % 2 === 0 ? -1.25 : 1.25) + 'deg')
           p.el.style.removeProperty('visibility')
           p.el.style.removeProperty('transform')
           p.el.style.removeProperty('transform-origin')
           p.el.classList.remove('above')
-          p.el.classList.add('in')
+          p.el.style.removeProperty('opacity')
         })
       }
       tl.classList.toggle('native-process-motion', wide && nativeScroll && !reduced)
@@ -86,25 +82,25 @@ export default function Process({ process }: { process: SiteContent['process'] }
       if (dirty) measure()
       const wide = desktop.matches
       const reduced = reducedMotion.matches
-      // In supported desktop browsers no animation styles are written on scroll.
-      if (wide && nativeScroll && !reduced) return
-      const top = tl.getBoundingClientRect().top
+      const top = wide ? origin - window.scrollY : tl.getBoundingClientRect().top
       const raw = viewport * (wide ? .76 : .6) - top
       const progress = reduced ? height : Math.min(Math.max(raw, 0), height)
       if (wide) {
-        if (progress !== lastProgress) {
+        if ((!nativeScroll || reduced) && progress !== lastProgress) {
           inkLayer.style.clipPath = 'inset(0 0 ' + (100 * (1 - progress / Math.max(1, height))) + '% 0)'
           lastProgress = progress
         }
-        positions.forEach((p, i) => {
-          const distance = Math.max(180, Math.min(300, viewport * .34))
-          const t = reduced ? 1 : Math.max(0, Math.min(1, (raw - p.top - p.pinCenter + distance) / distance))
-          const reveal = t * t * (3 - 2 * t)
-          if (reveal === p.last) return
-          p.last = reveal
-          const side = i % 2 === 0 ? -1 : 1
-          p.el.style.opacity = String(reveal)
-          p.el.style.transform = 'rotate(' + (side * (1.25 + 4.75 * (1 - reveal))) + 'deg) scale(' + (.9 + .1 * reveal) + ')'
+        // A short eased transition is independent of scroll distance and speed.
+        // Start just before the red curve reaches the fixed white pin.
+        const lead = Math.max(56, Math.min(110, viewport * .12))
+        positions.forEach(p => {
+          const threshold = p.top + p.pinCenter - lead
+          // Hysteresis avoids flickering around the trigger on tiny scrolls.
+          const visible = reduced || raw >= threshold - (p.last === 1 ? 24 : 0)
+          const state = visible ? 1 : 0
+          if (p.last === state) return
+          p.last = state
+          p.el.classList.toggle('in', visible)
         })
       } else {
         fill.style.height = progress + 'px'
@@ -126,7 +122,7 @@ export default function Process({ process }: { process: SiteContent['process'] }
     }
     const schedule = () => { if (!frame) frame = requestAnimationFrame(update) }
     const onScroll = () => {
-      if (!desktop.matches || !nativeScroll || reducedMotion.matches) schedule()
+      schedule()
     }
     const remeasure = () => {
       dirty = true
@@ -160,7 +156,7 @@ export default function Process({ process }: { process: SiteContent['process'] }
       fill.style.removeProperty('height')
       inkLayer.style.removeProperty('clip-path')
       steps.forEach(el => {
-        for (const property of ['visibility', 'opacity', 'transform', 'transform-origin', '--pin-y', '--entry-start', '--entry-end', '--start-tilt', '--end-tilt']) el.style.removeProperty(property)
+        for (const property of ['visibility', 'opacity', 'transform', 'transform-origin', '--pin-y', '--start-tilt', '--end-tilt']) el.style.removeProperty(property)
       })
     }
   }, [])
