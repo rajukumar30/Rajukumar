@@ -16,48 +16,70 @@ export default function Process({ process }: { process: SiteContent['process'] }
     const fill = tl.querySelector<HTMLElement>('.fill')!
     const steps = Array.from(tl.querySelectorAll<HTMLElement>('.step'))
 
-    const io = new IntersectionObserver(
-      (entries) =>
-        entries.forEach((e) => {
-          const el = e.target as HTMLElement
-          if (e.isIntersecting) {
-            el.classList.add('in')
-            el.classList.remove('above')
-          } else {
-            el.classList.remove('in')
-            el.classList.toggle('above', e.boundingClientRect.top < 0)
-          }
-        }),
-      { threshold: 0.15, rootMargin: '0px 0px -6% 0px' },
-    )
-    steps.forEach((s) => io.observe(s))
+    // The line and the cards share one progress value. Read untransformed
+    // layout positions so a card's reveal/rotation never changes its trigger.
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let frame = 0
+    fill.style.transition = 'none'
 
-    let queued = false
     const update = () => {
-      queued = false
+      frame = 0
       const H = window.innerHeight
       const r = tl.getBoundingClientRect()
-      fill.style.height = `${Math.min(Math.max(H * 0.6 - r.top, 0), r.height)}px`
-      steps.forEach((el, i) => {
-        const b = el.getBoundingClientRect()
-        const d = Math.max(-1, Math.min(1, (b.top + b.height / 2 - H / 2) / (H / 2)))
+      const progress = Math.min(Math.max(H * 0.6 - r.top, 0), tl.clientHeight)
+      const reduced = reducedMotion.matches
+      const positions = steps.map((el) => {
+        const top = el.offsetTop
+        const height = el.offsetHeight
+        const pin = getComputedStyle(el, '::after')
+        const pinCenter = (parseFloat(pin.top) || 0) + (parseFloat(pin.height) || 0) / 2
+        return { el, top, height, pinCenter }
+      })
+
+      // No independent CSS height easing: the rendered line reaches the
+      // same position in the same frame as a newly activated card.
+      fill.style.height = `${reduced ? tl.clientHeight : progress}px`
+      positions.forEach(({ el, top, height, pinCenter }, i) => {
+        const reached = reduced || progress >= top + pinCenter
+        const viewportTop = r.top + top
+        const above = viewportTop + height <= 0
+        const inView = viewportTop < H && !above
+        const d = Math.max(-1, Math.min(1, (viewportTop + height / 2 - H / 2) / (H / 2)))
+
         el.style.setProperty('--m', (0.3 + 0.9 * Math.abs(d)).toFixed(3))
         el.style.setProperty('--dx', (d * (i % 2 ? -18 : 18)).toFixed(1))
+        // Keep the entering card anchored at its top. A translated-down
+        // entrance would temporarily leave a gap even after the pin is reached.
+        el.style.transformOrigin = '50% 0'
+        el.style.transform = !reduced && !reached ? 'scale(.92)' : ''
+        el.style.visibility = reached ? 'visible' : 'hidden'
+        el.classList.toggle('above', above && !reduced)
+        el.classList.toggle('in', reduced || (reached && inView))
       })
     }
     const schedule = () => {
-      if (!queued) {
-        queued = true
-        requestAnimationFrame(update)
-      }
+      if (!frame) frame = requestAnimationFrame(update)
     }
+    const observer = new ResizeObserver(schedule)
+    observer.observe(tl)
     window.addEventListener('scroll', schedule, { passive: true })
     window.addEventListener('resize', schedule)
+    reducedMotion.addEventListener('change', schedule)
     update()
+
     return () => {
-      io.disconnect()
+      cancelAnimationFrame(frame)
+      observer.disconnect()
       window.removeEventListener('scroll', schedule)
       window.removeEventListener('resize', schedule)
+      reducedMotion.removeEventListener('change', schedule)
+      fill.style.removeProperty('transition')
+      fill.style.removeProperty('height')
+      steps.forEach((el) => {
+        el.style.removeProperty('visibility')
+        el.style.removeProperty('transform')
+        el.style.removeProperty('transform-origin')
+      })
     }
   }, [])
 
