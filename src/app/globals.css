@@ -121,7 +121,7 @@ body.go .hr{opacity:1;transform:none}
 body.go .hero .ph{opacity:1}
 .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,8,8,.94) 0%,rgba(8,8,8,.86) 34%,rgba(8,8,8,.55) 52%,rgba(8,8,8,.12) 66%,rgba(8,8,8,.35) 82%,var(--bg) 100%)}
 .hc{position:relative;z-index:2;flex:1;display:flex;flex-direction:column;padding:calc(120px + env(safe-area-inset-top,0px)) 22px 24px}
-.hero h1{font-size:clamp(28px,7.4vw,66px);text-shadow:0 2px 18px #000}.hero p.lead{font-size:15px;font-weight:500;color:#f2f2f2;text-shadow:0 1px 3px #000,0 2px 16px #000}
+.hero h1{font-size:clamp(28px,7.4vw,66px);text-shadow:0 2px 18px #000}.hero p.lead{font-size:15px;font-weight:400;color:#ded6d4;line-height:1.65;text-shadow:0 1px 4px rgba(0,0,0,.8),0 2px 12px rgba(0,0,0,.35)}
 .hc .btns{margin-top:auto;padding-top:28px}
 .scr{position:relative;z-index:2;align-self:center;text-align:center;margin-bottom:calc(26px + env(safe-area-inset-bottom,0px));color:#ffffffaa;font:500 11px 'Space Grotesk';letter-spacing:.3em}
 .scr i{display:grid;place-items:center;width:72px;height:72px;margin:0 auto 12px;border-radius:50%;background:#1c1c1ccc;border:2px solid #ffffff30;font:normal 26px 'Space Grotesk';color:#fff;animation:bob 2s ease-in-out infinite}
