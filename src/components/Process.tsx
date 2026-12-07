@@ -93,7 +93,7 @@ export default function Process({ process }: { process: SiteContent['process'] }
       previousTime = now
       // Frame-rate independent easing; no wheel interception or scroll hijacking.
       if (!wide || reduced || !Number.isFinite(current)) current = target
-      else current += (target - current) * (1 - Math.exp(-dt / 85))
+      else current += (target - current) * (1 - Math.exp(-dt / 65))
       if (Math.abs(target - current) < .5) current = target
 
       if (wide) {
@@ -109,9 +109,18 @@ export default function Process({ process }: { process: SiteContent['process'] }
           el.style.removeProperty('visibility')
           el.style.removeProperty('transform')
           el.style.removeProperty('transform-origin')
-          el.classList.toggle('above', above && !reduced)
-          // Keep revealed cards visible while scrolling back into view.
-          el.classList.toggle('in', reached)
+          // One continuous progress value drives the line and every card.
+          // Reveal starts before the line arrives, and finishes exactly at the pin.
+          const pinY = cardTop + pinCenter
+          const distance = Math.min(150, Math.max(80, cardHeight * .62))
+          const t = reduced ? 1 : Math.max(0, Math.min(1, (current - pinY + distance) / distance))
+          const reveal = t * t * (3 - 2 * t)
+          const side = i % 2 === 0 ? -1 : 1
+          el.style.setProperty('--card-alpha', reveal.toFixed(4))
+          el.style.setProperty('--card-scale', (0.9 + .1 * reveal).toFixed(4))
+          el.style.setProperty('--card-tilt', (side * (1.25 + 7 * (1 - reveal))).toFixed(3) + 'deg')
+          el.classList.remove('above')
+          el.classList.toggle('in', reveal >= .95)
         } else {
           const d = Math.max(-1, Math.min(1, (viewportTop + cardHeight / 2 - H / 2) / (H / 2)))
           el.style.setProperty('--m', (0.3 + 0.9 * Math.abs(d)).toFixed(3))
@@ -147,7 +156,7 @@ export default function Process({ process }: { process: SiteContent['process'] }
       fill.style.removeProperty('transition')
       fill.style.removeProperty('height')
       steps.forEach(el => {
-        for (const property of ['visibility', 'transform', 'transform-origin', '--pin-y']) el.style.removeProperty(property)
+        for (const property of ['visibility', 'transform', 'transform-origin', '--pin-y', '--card-alpha', '--card-scale', '--card-tilt']) el.style.removeProperty(property)
       })
     }
   }, [])
