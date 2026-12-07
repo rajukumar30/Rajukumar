@@ -157,8 +157,366 @@
   "projects": {
     "tag": "Portfolio Projects",
     "title": "Selected Works",
-    "tagline": "Always building, always learning.",
+    "tagline": "Products, experiments and engineering work.",
     "items": [
+      {
+        "art": "microservices",
+        "title": "Orvilo",
+        "label": "RESTAURANT SAAS",
+        "text": "Multi-tenant restaurant ordering and operations platform with QR menus, guest checkout, kitchen workflows, staff management and owner dashboards.",
+        "tags": [
+          "Java 21",
+          "Spring Boot",
+          "Next.js",
+          "PostgreSQL",
+          "Spring Security",
+          "Flyway"
+        ],
+        "footerLeft": "PERSONAL PROJECT",
+        "footerRight": "IN DEVELOPMENT",
+        "cover": "orvilo.",
+        "links": [
+          {
+            "label": "Website",
+            "href": "https://itsorvila.vercel.app"
+          }
+        ]
+      },
+      {
+        "art": "microservices",
+        "title": "JobApplyAI",
+        "label": "AI AUTOMATION",
+        "text": "AI-powered job application assistant that analyzes job descriptions, matches resumes, drafts personalized emails and integrates with Gmail.",
+        "tags": [
+          "Node.js",
+          "Gemini AI",
+          "Firebase",
+          "Gmail API"
+        ],
+        "footerLeft": "PERSONAL PROJECT",
+        "footerRight": "PROJECT",
+        "cover": "JobApply AI",
+        "links": [
+          {
+            "label": "Website",
+            "href": "https://jobapply-ai.vercel.app"
+          },
+          {
+            "label": "GitHub",
+            "href": "https://github.com/rajukumar30/jobApplyAI"
+          }
+        ]
+      },
+      {
+        "art": "microservices",
+        "label": "MICROSERVICES",
+        "title": "TrackWise",
+        "text": "Event-driven microservices platform: 5 services, 30+ REST APIs, JWT authentication, Kafka messaging and Swagger/OpenAPI docs.",
+        "tags": [
+          "Java 17",
+          "Spring Cloud",
+          "Kafka",
+          "MySQL",
+          "Docker",
+          "JWT"
+        ],
+        "footerLeft": "TEAM PROJECT",
+        "footerRight": "MAY – JUL 2025"
+      },
+      {
+        "art": "microservices",
+        "title": "TempShare",
+        "label": "REAL-TIME SHARING",
+        "text": "Room-code based temporary file and text sharing without sign-up, with real-time synchronization and automatic expiration.",
+        "tags": [
+          "Next.js",
+          "TypeScript",
+          "Supabase",
+          "Socket.IO"
+        ],
+        "footerLeft": "PERSONAL PROJECT",
+        "footerRight": "PROJECT",
+        "cover": "TempShare",
+        "links": [
+          {
+            "label": "Website",
+            "href": "https://tempsharedoc.vercel.app"
+          },
+          {
+            "label": "GitHub",
+            "href": "https://github.com/rajukumar30/TempShare"
+          }
+        ]
+      },
+      {
+        "art": "microservices",
+        "title": "DSA Journey",
+        "label": "LEARNING PLATFORM",
+        "text": "A structured 60-day data structures and algorithms learning platform with lessons, practice questions and interactive coding exercises.",
+        "tags": [
+          "Next.js",
+          "React",
+          "Supabase",
+          "CodeMirror"
+        ],
+        "footerLeft": "PERSONAL PROJECT",
+        "footerRight": "IN DEVELOPMENT",
+        "cover": "DSA Journey",
+        "links": [
+          {
+            "label": "Website",
+            "href": "https://dsa-journey-xi.vercel.app"
+          },
+          {
+            "label": "GitHub",
+            "href": "https://github.com/rajukumar30/dsa-journey"
+          }
+        ]
+      },
+      {
+        "art": "microservices",
+        "title": "Silchar Otakus",
+        "label": "EVENT WEBSITE",
+        "text": "A redesigned festival website with cinematic motion, event information, galleries and registration links.",
+        "tags": [
+          "Next.js",
+          "React",
+          "GSAP",
+          "Motion",
+          "Three.js"
+        ],
+        "footerLeft": "PERSONAL PROJECT",
+        "footerRight": "PROJECT",
+        "cover": "Silchar Otakus",
+        "links": [
+          {
+            "label": "Website",
+            "href": "https://silcharotakus.vercel.app"
+          },
+          {
+            "label": "GitHub",
+            "href": "https://github.com/rajukumar30/silcharotakus"
+          }
+        ]
+      },
+      {
+        "art": "microservices",
+        "title": "Website Automation",
+        "label": "AI & SYSTEM DESIGN",
+        "text": "Website-generation engine with business knowledge, planning, component catalogs, design decisions and quality evaluation.",
+        "tags": [
+          "Java",
+          "Spring Boot"
+        ],
+        "footerLeft": "PERSONAL PROJECT",
+        "footerRight": "IN DEVELOPMENT",
+        "compact": true
+      },
+      {
+        "art": "microservices",
+        "title": "PlaceExtract",
+        "label": "DATA EXTRACTION",
+        "text": "Extracts available restaurant details from Google Maps links using Google Places API and exports structured JSON or CSV.",
+        "tags": [
+          "Google Places API",
+          "JSON",
+          "CSV"
+        ],
+        "footerLeft": "PERSONAL PROJECT",
+        "footerRight": "PROJECT",
+        "compact": true,
+        "links": [
+          {
+            "label": "Website",
+            "href": "https://restaurant-data-extractor-navy.vercel.app"
+          },
+          {
+            "label": "GitHub",
+            "href": "https://github.com/rajukumar30/restaurant-data-extractor"
+          }
+        ]
+      },
+      {
+        "art": "microservices",
+        "title": "SimpleMemo",
+        "label": "DOCUMENT UTILITY",
+        "text": "Cash memo generator with live A5 preview, reusable business details and downloadable PDF bills.",
+        "tags": [
+          "HTML",
+          "CSS",
+          "JavaScript",
+          "PDF"
+        ],
+        "footerLeft": "PERSONAL PROJECT",
+        "footerRight": "PROJECT",
+        "compact": true,
+        "links": [
+          {
+            "label": "Website",
+            "href": "https://memopdf.vercel.app"
+          },
+          {
+            "label": "GitHub",
+            "href": "https://github.com/rajukumar30/SimpleMemo"
+          }
+        ]
+      },
+      {
+        "art": "microservices",
+        "title": "Aureon Web Studio",
+        "label": "AGENCY WEBSITE",
+        "text": "Responsive web studio website with animation, contact forms and booking flows.",
+        "tags": [
+          "Next.js",
+          "Tailwind CSS",
+          "Framer Motion",
+          "TypeScript"
+        ],
+        "footerLeft": "PERSONAL PROJECT",
+        "footerRight": "PROJECT",
+        "compact": true,
+        "links": [
+          {
+            "label": "Website",
+            "href": "https://websudtio.vercel.app"
+          }
+        ]
+      },
+      {
+        "art": "microservices",
+        "title": "NewsAI",
+        "label": "BACKEND SERVICE",
+        "text": "Spring Boot service for retrieving and processing news by topic.",
+        "tags": [
+          "Java",
+          "Spring Boot",
+          "REST"
+        ],
+        "footerLeft": "PERSONAL PROJECT",
+        "footerRight": "PROJECT",
+        "compact": true
+      },
+      {
+        "art": "microservices",
+        "title": "InFace / FRAS",
+        "label": "COMPUTER VISION",
+        "text": "Face recognition attendance system with student, teacher and admin workflows, geofencing and timed attendance.",
+        "tags": [
+          "Next.js",
+          "Firebase",
+          "Flask",
+          "OpenCV"
+        ],
+        "footerLeft": "PERSONAL PROJECT",
+        "footerRight": "PROJECT",
+        "compact": true
+      },
+      {
+        "art": "microservices",
+        "title": "E-commerce Platform",
+        "label": "FULL STACK",
+        "text": "Online storefront with product content management and checkout integration.",
+        "tags": [
+          "Next.js",
+          "Sanity",
+          "Stripe"
+        ],
+        "footerLeft": "PERSONAL PROJECT",
+        "footerRight": "PROJECT",
+        "compact": true
+      },
+      {
+        "art": "microservices",
+        "title": "POS & Inventory",
+        "label": "BUSINESS SOFTWARE",
+        "text": "Point-of-sale and inventory management application.",
+        "tags": [
+          "PHP",
+          "MySQL"
+        ],
+        "footerLeft": "PERSONAL PROJECT",
+        "footerRight": "PROJECT",
+        "compact": true
+      },
+      {
+        "art": "microservices",
+        "title": "CV Extractor",
+        "label": "DOCUMENT PROCESSING",
+        "text": "Web utility for extracting information from resumes.",
+        "tags": [
+          "Python",
+          "Flask"
+        ],
+        "footerLeft": "PERSONAL PROJECT",
+        "footerRight": "PROJECT",
+        "compact": true
+      },
+      {
+        "art": "microservices",
+        "title": "SMS Spam Detection",
+        "label": "MACHINE LEARNING",
+        "text": "Text classification application for identifying spam messages.",
+        "tags": [
+          "Python",
+          "Flask"
+        ],
+        "footerLeft": "PERSONAL PROJECT",
+        "footerRight": "PROJECT",
+        "compact": true
+      },
+      {
+        "art": "microservices",
+        "title": "Face Mask Detection",
+        "label": "COMPUTER VISION",
+        "text": "Computer vision project for detecting face masks.",
+        "tags": [
+          "Python",
+          "Computer Vision"
+        ],
+        "footerLeft": "PERSONAL PROJECT",
+        "footerRight": "PROJECT",
+        "compact": true
+      },
+      {
+        "art": "microservices",
+        "title": "OpenAI Summarizer",
+        "label": "AI WEB APP",
+        "text": "Text summarization interface built with React and API integration.",
+        "tags": [
+          "React",
+          "Redux Toolkit"
+        ],
+        "footerLeft": "PERSONAL PROJECT",
+        "footerRight": "PROJECT",
+        "compact": true
+      },
+      {
+        "art": "microservices",
+        "title": "Office Countdown",
+        "label": "WEB UTILITY",
+        "text": "A simple browser-based countdown timer.",
+        "tags": [
+          "HTML",
+          "CSS",
+          "JavaScript"
+        ],
+        "footerLeft": "PERSONAL PROJECT",
+        "footerRight": "PROJECT",
+        "compact": true
+      },
+      {
+        "art": "microservices",
+        "title": "Interview Scheduling Demo",
+        "label": "WEB PROTOTYPE",
+        "text": "A browser-based interview scheduling prototype.",
+        "tags": [
+          "HTML",
+          "JavaScript"
+        ],
+        "footerLeft": "PERSONAL PROJECT",
+        "footerRight": "DEMO",
+        "compact": true
+      },
       {
         "art": "performance",
         "label": "PERFORMANCE",
@@ -199,22 +557,6 @@
         ],
         "footerLeft": "DIGIT INSURANCE",
         "footerRight": "2025 – NOW"
-      },
-      {
-        "art": "microservices",
-        "label": "MICROSERVICES",
-        "title": "TrackWise",
-        "text": "Event-driven microservices platform: 5 services, 30+ REST APIs, JWT authentication, Kafka messaging and Swagger/OpenAPI docs.",
-        "tags": [
-          "Java 17",
-          "Spring Cloud",
-          "Kafka",
-          "MySQL",
-          "Docker",
-          "JWT"
-        ],
-        "footerLeft": "TEAM PROJECT",
-        "footerRight": "MAY – JUL 2025"
       }
     ]
   },
