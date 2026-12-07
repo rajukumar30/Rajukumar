@@ -19,144 +19,148 @@ export default function Process({ process }: { process: SiteContent['process'] }
     const ink = tl.querySelector<SVGPathElement>('.curve-progress')!
     const desktop = window.matchMedia('(min-width: 1024px)')
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    // Chromium/Edge can drive these animations from the browser's scroll
+    // timeline instead of scheduling JS and repainting an SVG dash every frame.
+    const nativeScroll = CSS.supports('animation-timeline: scroll(root block)') &&
+      CSS.supports('animation-range: 100px 200px')
+    const inkLayer = tl.querySelector<SVGSVGElement>('.process-curve-ink')!
     let frame = 0
     let dirty = true
-    let previousTime = 0
-    let current = NaN
     let height = 0
-    let curveLength = 0
-    let samples: { y: number; length: number }[] = []
-    let positions: { el: HTMLElement; top: number; height: number; pinCenter: number; x: number }[] = []
+    let origin = 0
+    let viewport = 0
+    let lastProgress = NaN
+    let positions: { el: HTMLElement; top: number; height: number; pinCenter: number; x: number; last: number }[] = []
     fill.style.transition = 'none'
 
-    // Geometry and SVG length measurements are cached on resize, rather than
-    // forcing a layout and measuring the curve on every scroll frame.
     const measure = () => {
+      const wide = desktop.matches
+      const reduced = reducedMotion.matches
       height = tl.clientHeight
+      viewport = window.innerHeight
+      origin = tl.getBoundingClientRect().top + window.scrollY
       const width = tl.clientWidth
       positions = steps.map(el => {
         const pin = getComputedStyle(el, '::after')
         return {
           el, top: el.offsetTop, height: el.offsetHeight,
           pinCenter: (parseFloat(pin.top) || 0) + (parseFloat(pin.height) || 0) / 2,
-          x: el.offsetLeft + el.offsetWidth / 2,
+          x: el.offsetLeft + el.offsetWidth / 2, last: NaN,
         }
       })
-      if (desktop.matches && positions.length) {
+      const base = origin - viewport * .76
+      if (wide && positions.length) {
         const points = [{ x: width / 2, y: 0 }, ...positions.map(p => ({ x: p.x, y: p.top + p.pinCenter }))]
         const path = points.slice(1).reduce((d, p, i) => {
           const prev = points[i]
           const gap = p.y - prev.y
-          return d + ' C ' + prev.x + ' ' + (prev.y + gap * .58) + ', ' + p.x + ' ' + (p.y - gap * .58) + ', ' + p.x + ' ' + p.y
+          return d + ' C ' + prev.x + ' ' + (prev.y + gap * .55) + ', ' + p.x + ' ' + (p.y - gap * .55) + ', ' + p.x + ' ' + p.y
         }, 'M ' + points[0].x + ' 0')
         curve.setAttribute('d', path)
         ink.setAttribute('d', path)
-        curveLength = ink.getTotalLength()
-        ink.style.strokeDasharray = String(curveLength)
-        const count = Math.max(1, Math.ceil(curveLength / 5))
-        samples = Array.from({ length: count + 1 }, (_, i) => {
-          const length = curveLength * i / count
-          return { length, y: ink.getPointAtLength(length).y }
-        })
-        positions.forEach(p => {
-          // The white pin is the pivot for reveal, tilt and hover.
+        inkLayer.style.setProperty('--line-start', base + 'px')
+        inkLayer.style.setProperty('--line-end', (base + height) + 'px')
+        positions.forEach((p, i) => {
+          const end = base + p.top + p.pinCenter
+          const distance = Math.max(180, Math.min(300, viewport * .34))
           p.el.style.setProperty('--pin-y', p.pinCenter + 'px')
+          p.el.style.setProperty('--entry-start', (end - distance) + 'px')
+          p.el.style.setProperty('--entry-end', end + 'px')
+          p.el.style.setProperty('--start-tilt', (i % 2 === 0 ? -6 : 6) + 'deg')
+          p.el.style.setProperty('--end-tilt', (i % 2 === 0 ? -1.25 : 1.25) + 'deg')
+          p.el.style.removeProperty('visibility')
+          p.el.style.removeProperty('transform')
+          p.el.style.removeProperty('transform-origin')
+          p.el.classList.remove('above')
+          p.el.classList.add('in')
         })
       }
+      tl.classList.toggle('native-process-motion', wide && nativeScroll && !reduced)
+      tl.classList.toggle('desktop-process-ready', wide)
       dirty = false
+      lastProgress = NaN
     }
 
-    const lengthAtHeight = (y: number) => {
-      if (!samples.length || y <= 0) return 0
-      if (y >= samples[samples.length - 1].y) return curveLength
-      let lo = 0, hi = samples.length - 1
-      while (hi - lo > 1) {
-        const mid = (lo + hi) >> 1
-        if (samples[mid].y <= y) lo = mid
-        else hi = mid
-      }
-      const a = samples[lo], b = samples[hi]
-      const ratio = (y - a.y) / Math.max(.0001, b.y - a.y)
-      return a.length + (b.length - a.length) * Math.max(0, Math.min(1, ratio))
-    }
-
-    const update = (now: number) => {
+    const update = () => {
       frame = 0
       if (dirty) measure()
-      const H = window.innerHeight
-      const top = tl.getBoundingClientRect().top
       const wide = desktop.matches
       const reduced = reducedMotion.matches
-      const limit = wide && positions.length ? positions[positions.length - 1].top + positions[positions.length - 1].pinCenter : height
-      const target = reduced ? limit : Math.min(Math.max(H * (wide ? .76 : .6) - top, 0), limit)
-      const dt = previousTime ? Math.min(50, Math.max(1, now - previousTime)) : 16
-      previousTime = now
-      // Frame-rate independent easing; no wheel interception or scroll hijacking.
-      if (!wide || reduced || !Number.isFinite(current)) current = target
-      else current += (target - current) * (1 - Math.exp(-dt / 65))
-      if (Math.abs(target - current) < .5) current = target
-
+      // In supported desktop browsers no animation styles are written on scroll.
+      if (wide && nativeScroll && !reduced) return
+      const top = tl.getBoundingClientRect().top
+      const raw = viewport * (wide ? .76 : .6) - top
+      const progress = reduced ? height : Math.min(Math.max(raw, 0), height)
       if (wide) {
-        ink.style.strokeDashoffset = String(Math.max(0, curveLength - lengthAtHeight(current)))
-      } else {
-        fill.style.height = current + 'px'
-      }
-      positions.forEach(({ el, top: cardTop, height: cardHeight, pinCenter }, i) => {
-        const reached = reduced || current >= cardTop + pinCenter
-        const viewportTop = top + cardTop
-        const above = viewportTop + cardHeight <= 0
-        if (wide) {
-          el.style.removeProperty('visibility')
-          el.style.removeProperty('transform')
-          el.style.removeProperty('transform-origin')
-          // One continuous progress value drives the line and every card.
-          // Reveal starts before the line arrives, and finishes exactly at the pin.
-          const pinY = cardTop + pinCenter
-          const distance = Math.min(150, Math.max(80, cardHeight * .62))
-          const t = reduced ? 1 : Math.max(0, Math.min(1, (current - pinY + distance) / distance))
+        if (progress !== lastProgress) {
+          inkLayer.style.clipPath = 'inset(0 0 ' + (100 * (1 - progress / Math.max(1, height))) + '% 0)'
+          lastProgress = progress
+        }
+        positions.forEach((p, i) => {
+          const distance = Math.max(180, Math.min(300, viewport * .34))
+          const t = reduced ? 1 : Math.max(0, Math.min(1, (raw - p.top - p.pinCenter + distance) / distance))
           const reveal = t * t * (3 - 2 * t)
+          if (reveal === p.last) return
+          p.last = reveal
           const side = i % 2 === 0 ? -1 : 1
-          el.style.setProperty('--card-alpha', reveal.toFixed(4))
-          el.style.setProperty('--card-scale', (0.9 + .1 * reveal).toFixed(4))
-          el.style.setProperty('--card-tilt', (side * (1.25 + 7 * (1 - reveal))).toFixed(3) + 'deg')
-          el.classList.remove('above')
-          el.classList.toggle('in', reveal >= .95)
-        } else {
-          const d = Math.max(-1, Math.min(1, (viewportTop + cardHeight / 2 - H / 2) / (H / 2)))
+          p.el.style.opacity = String(reveal)
+          p.el.style.transform = 'rotate(' + (side * (1.25 + 4.75 * (1 - reveal))) + 'deg) scale(' + (.9 + .1 * reveal) + ')'
+        })
+      } else {
+        fill.style.height = progress + 'px'
+        positions.forEach(({ el, top: cardTop, height: cardHeight, pinCenter }, i) => {
+          const reached = reduced || progress >= cardTop + pinCenter
+          const viewportTop = top + cardTop
+          const above = viewportTop + cardHeight <= 0
+          const d = Math.max(-1, Math.min(1, (viewportTop + cardHeight / 2 - viewport / 2) / (viewport / 2)))
+          el.style.removeProperty('opacity')
           el.style.setProperty('--m', (0.3 + 0.9 * Math.abs(d)).toFixed(3))
           el.style.setProperty('--dx', (d * (i % 2 ? -18 : 18)).toFixed(1))
           el.style.transformOrigin = '50% 0'
           el.style.transform = !reduced && !reached ? 'scale(.92)' : ''
           el.style.visibility = reached ? 'visible' : 'hidden'
           el.classList.toggle('above', above && !reduced)
-          el.classList.toggle('in', reduced || (reached && viewportTop < H && !above))
-        }
-      })
-      if (wide && !reduced && current !== target) frame = requestAnimationFrame(update)
-      else previousTime = 0
+          el.classList.toggle('in', reduced || (reached && viewportTop < viewport && !above))
+        })
+      }
     }
     const schedule = () => { if (!frame) frame = requestAnimationFrame(update) }
-    const remeasure = () => { dirty = true; schedule() }
+    const onScroll = () => {
+      if (!desktop.matches || !nativeScroll || reducedMotion.matches) schedule()
+    }
+    const remeasure = () => {
+      dirty = true
+      inkLayer.style.removeProperty('clip-path')
+      steps.forEach(el => el.style.removeProperty('opacity'))
+      schedule()
+    }
     const observer = new ResizeObserver(remeasure)
     observer.observe(tl)
+    const main = tl.closest('main')
+    if (main) observer.observe(main)
     steps.forEach(el => observer.observe(el))
-    window.addEventListener('scroll', schedule, { passive: true })
+    window.addEventListener('scroll', onScroll, { passive: true })
     window.addEventListener('resize', remeasure)
     desktop.addEventListener('change', remeasure)
-    reducedMotion.addEventListener('change', schedule)
-    update(performance.now())
+    reducedMotion.addEventListener('change', remeasure)
+    let active = true
+    document.fonts?.ready.then(() => { if (active) remeasure() })
+    update()
 
     return () => {
+      active = false
       cancelAnimationFrame(frame)
       observer.disconnect()
-      window.removeEventListener('scroll', schedule)
+      window.removeEventListener('scroll', onScroll)
       window.removeEventListener('resize', remeasure)
       desktop.removeEventListener('change', remeasure)
-      reducedMotion.removeEventListener('change', schedule)
+      reducedMotion.removeEventListener('change', remeasure)
+      tl.classList.remove('native-process-motion', 'desktop-process-ready')
       fill.style.removeProperty('transition')
       fill.style.removeProperty('height')
+      inkLayer.style.removeProperty('clip-path')
       steps.forEach(el => {
-        for (const property of ['visibility', 'transform', 'transform-origin', '--pin-y', '--card-alpha', '--card-scale', '--card-tilt']) el.style.removeProperty(property)
+        for (const property of ['visibility', 'opacity', 'transform', 'transform-origin', '--pin-y', '--entry-start', '--entry-end', '--start-tilt', '--end-tilt']) el.style.removeProperty(property)
       })
     }
   }, [])
@@ -181,6 +185,8 @@ export default function Process({ process }: { process: SiteContent['process'] }
           ))}
           <svg className="process-curve" aria-hidden="true">
             <path className="curve-track" />
+          </svg>
+          <svg className="process-curve process-curve-ink" aria-hidden="true">
             <path className="curve-progress" />
           </svg>
         </div>

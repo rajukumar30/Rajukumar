@@ -714,29 +714,46 @@ html{scroll-padding-top:calc(var(--nav-height) + 10px + env(safe-area-inset-top,
   .hero .ph::before{animation:none!important}
 }
 
-/* Continuous desktop scroll motion. The pin is a fixed transform pivot. */
+/* Desktop: browser-driven scroll animation, fixed pin pivots, static SVG paths. */
 @media(min-width:1024px){
   .proc .step{
     transform-origin:50% var(--pin-y,31.5px);
     rotate:none;
     translate:none;
-    transition:scale .45s cubic-bezier(.2,.8,.2,1),box-shadow .35s ease,background-color .35s ease;
+    transition:scale .4s cubic-bezier(.2,.8,.2,1),box-shadow .3s ease,background-color .3s ease;
   }
-  .proc .step.rv,.proc .step.rv.above,.proc .step.rv.in,.proc .step.rv.in.above{
-    opacity:var(--card-alpha,0);
-    transform:rotate(var(--card-tilt,0deg)) scale(var(--card-scale,.9));
+  .proc .step.rv,.proc .step.rv.in,.proc .step.rv.above,.proc .step.rv.in.above{
+    opacity:0;transform:rotate(var(--start-tilt,0deg)) scale(.9);
     scale:1;
-    pointer-events:none;
   }
-  .proc .step.rv.in{pointer-events:auto}
+  .proc .desktop-process-ready .step{will-change:transform,opacity}
   .proc .step.rv i,.proc .step.rv.in i{opacity:.5;transform:none;transition:none}
   .proc .step.rv h3,.proc .step.rv p,.proc .step.rv.in h3,.proc .step.rv.in p{opacity:1;transform:none;transition:none}
   .proc .step.rv::after{transform:none;transition:none}
   .curve-track{stroke:color-mix(in srgb,var(--paper-ink) 22%,var(--paper));stroke-width:1.7;stroke-dasharray:5 9;stroke-linecap:round}
   .curve-progress{stroke-width:2;filter:none;stroke-linecap:round}
+  .process-curve-ink{clip-path:inset(0 0 100% 0);will-change:clip-path}
+  .proc .native-process-motion .step.rv{
+    animation:desktop-card-scroll 1ms cubic-bezier(.3,0,.7,1) both;
+    animation-timeline:scroll(root block);
+    animation-range:var(--entry-start) var(--entry-end);
+  }
+  .native-process-motion .process-curve-ink{
+    animation:desktop-curve-scroll 1ms linear both;
+    animation-timeline:scroll(root block);
+    animation-range:var(--line-start) var(--line-end);
+  }
+}
+@keyframes desktop-card-scroll{
+  from{opacity:0;transform:rotate(var(--start-tilt)) scale(.9)}
+  to{opacity:1;transform:rotate(var(--end-tilt)) scale(1)}
+}
+@keyframes desktop-curve-scroll{
+  from{clip-path:inset(0 0 100% 0)}
+  to{clip-path:inset(0)}
 }
 @media(min-width:1024px) and (hover:hover) and (pointer:fine){
-  .proc .step.rv.in:hover{
+  .proc .desktop-process-ready .step:hover{
     scale:1.035;
     background-color:color-mix(in srgb,var(--red) 95%,#fff);
     box-shadow:0 25px 52px color-mix(in srgb,var(--red) 29%,transparent);
@@ -744,5 +761,6 @@ html{scroll-padding-top:calc(var(--nav-height) + 10px + env(safe-area-inset-top,
   }
 }
 @media(min-width:1024px) and (prefers-reduced-motion:reduce){
-  .proc .step.rv,.proc .step.rv.in,.proc .step.rv.in:hover{transform:none;scale:1;opacity:1;pointer-events:auto}
+  .proc .step.rv,.proc .step.rv.in,.proc .step.rv.in:hover{transform:none!important;scale:1;opacity:1!important}
+  .process-curve-ink{clip-path:none!important}
 }
