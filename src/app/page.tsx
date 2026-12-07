@@ -20,8 +20,10 @@ export default function Home() {
       <main>
         <Hero hero={site.hero} photoAlt={site.brand.photoAlt} />
         <About about={site.about} card={site.card} />
-        <Drips />
-        <Process process={site.process} />
+        <div className="process-surface">
+          <Drips />
+          <Process process={site.process} />
+        </div>
         <Work projects={site.projects} experience={site.experience} />
       </main>
       <footer className="site-end">
