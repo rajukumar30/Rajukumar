@@ -25,7 +25,7 @@
     },
     {
       "label": "Projects",
-      "href": "#work"
+      "href": "/projects"
     },
     {
       "label": "Contact",
@@ -630,6 +630,10 @@
       {
         "label": "Selected works",
         "href": "#work"
+      },
+      {
+        "label": "All projects",
+        "href": "/projects"
       },
       {
         "label": "Experience",
