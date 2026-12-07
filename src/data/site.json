@@ -55,38 +55,38 @@
       "captions": [
         "Hi, I’m Raju Kumar, a Software Engineer.",
         "I build Spring Boot services, REST APIs and event-driven microservices.",
-        "I once cut a report from 10+ hours to under a second.",
+        "I reduced a reporting workflow's processing time by over 99%.",
         "Let’s build something solid together."
       ]
     }
   },
   "about": {
     "title": "Hello!",
-    "intro": "I’m **Raju Kumar**, a Java backend developer with 1.5 years of experience developing, maintaining and troubleshooting backend services with Java, Spring Boot, Hibernate/JPA and REST APIs.",
+    "intro": "I’m **Raju Kumar**, a Java backend developer working since July 2025 on developing, maintaining and troubleshooting backend services with Java, Spring Boot, Hibernate/JPA and REST APIs.",
     "paragraphs": [
       "I enjoy performance work and production debugging: multithreading, SQL query optimization and root cause analysis. I use AI tools like Claude, GitHub Copilot and ChatGPT for coding, review and testing, and I always validate what they produce.",
       "I hold a B.Tech in Computer Science and Engineering from NIT Mizoram (2021 to 2025)."
     ],
     "stats": [
       {
-        "value": 1.5,
+        "value": 1.4,
         "decimals": 1,
         "suffix": " yrs",
+        "since": "2025-07-10",
         "label": "Professional experience"
       },
       {
-        "text": "10h → 1s",
-        "label": "Report generation time"
+        "value": 99,
+        "suffix": "%+",
+        "label": "Report time reduction"
       },
       {
-        "value": 30,
-        "decimals": 0,
-        "suffix": "+",
-        "label": "REST APIs built"
+        "value": 20,
+        "label": "Projects showcased"
       },
       {
-        "text": "11 → 21",
-        "label": "Java migration"
+        "text": "Kafka",
+        "label": "Event-driven systems"
       }
     ],
     "techTitle": "Core technologies",
@@ -521,7 +521,7 @@
         "art": "performance",
         "label": "PERFORMANCE",
         "title": "Report Generation Overhaul",
-        "text": "Rebuilt a slow reporting workflow with Java multithreading and SQL query optimization, cutting generation time from 10+ hours to under a second.",
+        "text": "Rebuilt a slow reporting workflow with Java multithreading and SQL query optimization, reducing generation time by over 99%.",
         "tags": [
           "Java",
           "Multithreading",
@@ -570,7 +570,7 @@
         "org": "Digit Insurance",
         "current": true,
         "bullets": [
-          "Cut a report workflow from 10+ hours to under 1 second with multithreading and SQL tuning",
+          "Reduced a report workflow's processing time by over 99% with multithreading and SQL tuning",
           "Built Partner Onboarding and Purchase Order and Invoice features with GST, TDS and advance payments",
           "Helped migrate the platform from Java 11 to Java 21"
         ],

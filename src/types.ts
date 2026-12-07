@@ -3,6 +3,8 @@ export interface Link { label: string; href: string }
 export interface Stat {
   /** Numeric value that counts up when scrolled into view. Use `text` for static values. */
   value?: number
+  /** Optional ISO date for a live elapsed-years statistic. */
+  since?: string
   decimals?: number
   suffix?: string
   text?: string
