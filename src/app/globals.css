@@ -340,7 +340,7 @@ nav.menu a.l{color:#000;font-size:clamp(28px,8.5vw,56px);line-height:1.62}
 .end-available>span{width:6px;height:6px;flex:none;border-radius:50%;background:#59b77b}
 .end-location{font-size:13px;color:var(--mute);line-height:1.6;margin-top:5px}
 .end-signature{display:grid;place-items:center;padding:clamp(22px,6vw,64px) 0 clamp(28px,6vw,66px);border-bottom:1px solid var(--line)}
-.end-wordmark{display:block;max-width:100%;border:0;background:none;padding:.06em .06em .12em .015em;color:var(--ink);font:900 clamp(66px,23vw,222px)/.9 'Outfit',sans-serif;letter-spacing:-.075em;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.end-wordmark{display:block;max-width:100%;border:0;background:none;padding:.06em .06em .12em .015em;color:var(--ink);font:900 clamp(66px,23vw,222px)/.9 'Outfit',sans-serif;letter-spacing:-.075em;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:var(--tap-highlight)}
 .end-brand-by{color:#b5b5b5;transition:color .35s ease}
 .end-brand-name{color:var(--bg);-webkit-text-stroke:clamp(1px,.33vw,2.5px) #888;paint-order:stroke fill;transition:color .35s ease,-webkit-text-stroke-color .35s ease}
 .end-brand-dot{color:#cf251c;transition:color .35s ease}
@@ -453,3 +453,21 @@ html{scroll-padding-top:calc(var(--nav-height) + 10px + env(safe-area-inset-top,
   .proc .step{rotate:var(--r,0deg);translate:none}
   .proc .step::after{transform:none}
 }
+
+/* Site-wide selection and touch feedback use the existing brand palette.
+   Invert the selection on red surfaces so it remains visibly distinct. */
+:root{
+  --selection-bg:var(--red);
+  --selection-fg:#000;
+  --tap-highlight:rgba(255,42,31,.20);
+  -webkit-tap-highlight-color:var(--tap-highlight);
+  accent-color:var(--red);
+}
+.about,.proc .step,nav.menu,.pre{
+  --selection-bg:#0b0b0b;
+  --selection-fg:#fff;
+  --tap-highlight:rgba(0,0,0,.20);
+  -webkit-tap-highlight-color:var(--tap-highlight);
+}
+::selection{background:var(--selection-bg);color:var(--selection-fg);text-shadow:none}
+::-moz-selection{background:var(--selection-bg);color:var(--selection-fg);text-shadow:none}
