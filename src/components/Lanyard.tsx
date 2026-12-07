@@ -366,13 +366,13 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
       const chord = Math.hypot(x, endY)
       // Soften the transition from slack to taut; avoid a sharp change in curvature.
       const slack = Math.sqrt(Math.max(0, restY * restY - chord * chord) + 64) - 8
-      const spread = slack * .34
-      const sag = slack * .82
+      const spread = slack * .68
+      const sag = slack * .72
       // Keep the loop on one side as the badge crosses the centerline.
       // Flipping sides mid-fall would make the slack cable snap visually.
       const side = 1
       const c1x = center
-      const c2x = center + x * 2 / 3 + spread * .38 * side
+      const c2x = center + x * .8 + spread * side
       const c1y = Math.max(12, Math.min(54, endY / 3 + sag))
       const c2y = endY * 2 / 3 + sag
       introCable.setAttribute('d', `M ${center} 0 C ${c1x} ${c1y}, ${c2x} ${c2y}, ${endX} ${endY}`)
@@ -387,21 +387,27 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
         return
       }
       const length = ring.offsetTop + ring.offsetHeight / 2
-      const initialX = -Math.min(48, length * .28)
+      // Leave room for the tilted badge on narrow screens, but keep a
+      // visible lateral arc throughout the part of the fall we can see.
+      const room = Math.max(12, (window.innerWidth - unit.offsetWidth) / 2 - 8)
+      const initialX = -Math.min(64, length * .36, room * .8)
+      const impactX = Math.min(28, length * .18, room * .6)
+      const initialTilt = -12
+      const impactTilt = 7
       // Start the entire badge above the clipped About section, including
       // its bottom edge and the extra height introduced by its initial tilt.
       // Using only the wire length leaves the whole badge visible at launch.
       const sectionTop = strap.closest('.about')?.getBoundingClientRect().top
         ?? strap.getBoundingClientRect().top
       const badgeBottom = unit.getBoundingClientRect().bottom
-      const tiltClearance = Math.ceil(unit.offsetWidth * Math.sin(13 * Math.PI / 180)) + 24
+      const tiltClearance = Math.ceil(unit.offsetWidth * Math.sin(Math.abs(initialTilt) * Math.PI / 180)) + 24
       const initialY = Math.min(-length - unit.offsetHeight - tiltClearance,
         sectionTop - badgeBottom - tiltClearance)
       const startedAt = performance.now()
       // A fast gravity-like fall followed by one continuous damped
       // oscillation. Match the impact velocity instead of restarting a
       // smoothstep at every bounce (which made the badge visibly hesitate).
-      const dropMs = 420
+      const dropMs = 450
       const settleMs = 350
       const exponent = 1.75
       const impactVelocity = -initialY * exponent / dropMs
@@ -410,7 +416,7 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
       const omega = Math.max(.064, impactVelocity / 34)
       const damping = .018
       const ease = (t: number) => t * t * (3 - 2 * t)
-      drawEntrance(initialX, initialY, -13)
+      drawEntrance(initialX, initialY, initialTilt)
       setShown(true)
       const animate = (now: number) => {
         if (reducedMotion.matches) { finishAttachment(); return }
@@ -418,8 +424,11 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
         if (elapsed < dropMs) {
           const t = clamp(elapsed / dropMs, 0, 1)
           const fall = Math.pow(t, exponent)
-          const remaining = 1 - ease(t)
-          drawEntrance(initialX * remaining, initialY * (1 - fall), -13 * remaining)
+          // Delay the sideways arc until the card is entering the visible
+          // section, instead of straightening it before it appears.
+          const arc = Math.pow(t, 4) * (5 - 4 * t)
+          drawEntrance(initialX + (impactX - initialX) * arc,
+            initialY * (1 - fall), initialTilt + (impactTilt - initialTilt) * arc)
         } else {
           const t = elapsed - dropMs
           if (t >= settleMs) {
@@ -432,8 +441,15 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
           const envelope = Math.exp(-damping * t) * taper
           const wave = Math.sin(omega * t)
           const y = impactVelocity / omega * envelope * wave
-          const sway = Math.sin(t * .024) * Math.min(1, t / 48) * envelope
-          drawEntrance(6 * sway, y, 3.5 * sway)
+          // Start the sideways recoil at the exact landing position and
+          // angle, with zero lateral velocity for a seamless handoff.
+          const swingFrequency = .021
+          const swingDamping = .012
+          const swingEnvelope = Math.exp(-swingDamping * t) * taper
+          const swingWave = Math.cos(swingFrequency * t) +
+            (swingDamping / swingFrequency) * Math.sin(swingFrequency * t)
+          const sway = swingEnvelope * swingWave
+          drawEntrance(impactX * sway, y, impactTilt * sway)
         }
         introRaf = requestAnimationFrame(animate)
       }
