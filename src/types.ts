@@ -17,6 +17,9 @@ export interface Project {
   tags: string[]
   footerLeft: string
   footerRight: string
+  cover?: string
+  compact?: boolean
+  links?: Link[]
 }
 
 export interface ExperienceItem {
