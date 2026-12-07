@@ -14,6 +14,7 @@ export default function Preloader({ brand }: { brand: string }) {
   const word = brand.replace(/\.$/, '')
 
   useLayoutEffect(() => {
+    if (gone) return
     const layer = root.current
     const logo = mark.current
     const source = dot.current
@@ -87,7 +88,7 @@ export default function Preloader({ brand }: { brand: string }) {
       window.removeEventListener('keydown', onKey)
       layer.classList.remove('signature-ready')
     }
-  }, [])
+  }, [gone]
 
   if (gone) return null
   return (
