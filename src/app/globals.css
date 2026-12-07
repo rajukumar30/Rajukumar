@@ -858,7 +858,7 @@ html{scroll-padding-top:calc(var(--nav-height) + 10px + env(safe-area-inset-top,
 
 /* Full-document lanyard travel. The fixed overlay does not change document
    height or intercept page input; the original badge owns pointer capture. */
-.lanyard-flight{position:fixed;inset:0;z-index:1000;overflow:hidden;pointer-events:none;color:#fff}
+.lanyard-flight{position:fixed;inset:0;z-index:49;overflow:hidden;pointer-events:none;color:#fff;clip-path:inset(var(--lanyard-nav-bottom,calc(var(--nav-height,72px) + env(safe-area-inset-top,0px))) 0 0 0)}
 .lanyard-flight .swing{position:absolute;pointer-events:none;transform-origin:top center}
 .lanyard-flight .lanyard-card-unit{pointer-events:none}
 .lanyard-travel-source{opacity:0!important}

@@ -21,6 +21,7 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
     const unit = cardEl.parentElement!
     const wire = strap.querySelector<HTMLElement>('.strap')!
     const pivot = strap.parentElement!
+    const header = document.querySelector<HTMLElement>('header')
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
     const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n))
     let angle = 0, vel = 0, pull = 0, pullVel = 0
@@ -51,6 +52,8 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
       flight.setAttribute('aria-hidden', 'true')
       flight.setAttribute('inert', '')
       flight.style.setProperty('--strap-px', String(wireLength))
+      const clipBelowHeader = () => flight?.style.setProperty('--lanyard-nav-bottom', `${Math.max(0, header?.getBoundingClientRect().bottom ?? 0)}px`)
+      if (header) clipBelowHeader()
       flightSwing = strap.cloneNode(true) as HTMLDivElement
       flightSwing.style.width = flightWidth + 'px'
       flightCard = flightSwing.querySelector<HTMLElement>('.id2')
@@ -74,6 +77,7 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
       strap.style.setProperty('--lanyard-scale', scale)
       cardEl.style.transform = tilt
       if (flightSwing) {
+        if (header) flight?.style.setProperty('--lanyard-nav-bottom', `${Math.max(0, header.getBoundingClientRect().bottom)}px`)
         flightSwing.style.left = (pivotX - flightWidth / 2) + 'px'
         flightSwing.style.top = pivotY + 'px'
         flightSwing.style.transform = rotation
