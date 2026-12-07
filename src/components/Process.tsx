@@ -95,8 +95,15 @@ export default function Process({ process }: { process: SiteContent['process'] }
         const lead = Math.max(56, Math.min(110, viewport * .12))
         positions.forEach(p => {
           const threshold = p.top + p.pinCenter - lead
-          // Hysteresis avoids flickering around the trigger on tiny scrolls.
-          const visible = reduced || raw >= threshold - (p.last === 1 ? 24 : 0)
+          // Reset once the card has passed behind the fixed header, so it
+          // can pop in again when scrolling upward into the viewport.
+          // Both edges use a small hysteresis band to avoid flicker.
+          const wasVisible = p.last === 1
+          const cardBottom = top + p.top + p.height
+          const headerEdge = 76
+          const enteredFromBelow = raw >= threshold - (wasVisible ? 24 : 0)
+          const notPastTop = cardBottom > headerEdge + (wasVisible ? -16 : 12)
+          const visible = reduced || (enteredFromBelow && notPastTop)
           const state = visible ? 1 : 0
           if (p.last === state) return
           p.last = state
