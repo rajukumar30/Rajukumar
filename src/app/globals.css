@@ -788,15 +788,15 @@ html{scroll-padding-top:calc(var(--nav-height) + 10px + env(safe-area-inset-top,
 /* Brand wordmarks remain interactive without accidental text selection. */
 .end-wordmark,.end-wordmark *,.signature-mark,.signature-mark *{-webkit-user-select:none;user-select:none}
 
-/* Gravity entrance: the fixed landing point determines when the badge drops.
-   Its final layout is reserved, avoiding any shift in the About section. */
-.lanyard-attachment{--strap-length:150px;--drop-duration:1.1s;--fall-distance:calc(var(--strap-length) + 340px);--catch-stretch:calc(var(--strap-length) * .025)}
+/* Gravity drop followed by a damped elastic recoil.
+   A single 1.67s timeline keeps the strap endpoint, ring and badge in sync.
+   The first .72s is free fall; the remaining .95s is spring recovery. */
+.lanyard-attachment{--strap-px:150;--strap-length:calc(var(--strap-px) * 1px);--drop-duration:1.67s;--fall-distance:calc(var(--strap-length) + 340px)}
 .lanyard-attachment .swing{position:relative;isolation:isolate;cursor:default}
 .lanyard-attachment .lanyard-landing{position:absolute;top:calc(var(--strap-length) + 20px);left:50%;width:2px;height:2px;pointer-events:none}
 .lanyard-attachment .lanyard-card-unit{position:relative;z-index:3;display:flex;flex-direction:column;align-items:center;transform-origin:50% 0}
 .lanyard-attachment .strap{position:relative;z-index:0;height:var(--strap-length);transform-origin:50% 0}
 .lanyard-attachment .ring2{z-index:1}
-/* The connector cannot paint over the badge while it is falling. */
 .lanyard-attachment:not(.in) .ring2{opacity:0}
 .lanyard-attachment:not(.in) .lanyard-card-unit{transform:translateY(calc(-1 * var(--fall-distance))) rotate(-9deg);opacity:0}
 .lanyard-attachment.in .lanyard-card-unit{animation:lanyard-gravity-drop var(--drop-duration) linear both}
@@ -808,22 +808,31 @@ html{scroll-padding-top:calc(var(--nav-height) + 10px + env(safe-area-inset-top,
 .lanyard-attachment.attached .dh{opacity:1}
 @keyframes lanyard-gravity-drop{
   0%{transform:translateY(calc(-1 * var(--fall-distance))) rotate(-9deg);opacity:1;animation-timing-function:cubic-bezier(.55,.04,.92,.65)}
-  72.727%{transform:translateY(0) rotate(0);opacity:1;animation-timing-function:ease-out}
-  82%{transform:translateY(var(--catch-stretch));opacity:1;animation-timing-function:cubic-bezier(.2,.7,.3,1)}
-  100%{transform:none;opacity:1}
+  43.114%{transform:translateY(0) rotate(0);opacity:1;animation-timing-function:cubic-bezier(.12,.55,.3,1)}
+  55.629%{transform:translateY(22px) rotate(0);animation-timing-function:ease-in-out}
+  69.281%{transform:translateY(-8px) rotate(0);animation-timing-function:ease-in-out}
+  81.796%{transform:translateY(4px) rotate(0);animation-timing-function:ease-in-out}
+  90.898%{transform:translateY(-2px) rotate(0);animation-timing-function:ease-out}
+  100%{transform:translateY(0) rotate(0);opacity:1}
 }
 @keyframes lanyard-catch-tension{
-  0%,72.727%{transform:scaleY(1);animation-timing-function:ease-out}
-  82%{transform:scaleY(1.025);animation-timing-function:cubic-bezier(.2,.7,.3,1)}
+  0%,43.114%{transform:scaleY(1);animation-timing-function:cubic-bezier(.12,.55,.3,1)}
+  55.629%{transform:scaleY(calc(1 + 22 / var(--strap-px)));animation-timing-function:ease-in-out}
+  69.281%{transform:scaleY(calc(1 - 8 / var(--strap-px)));animation-timing-function:ease-in-out}
+  81.796%{transform:scaleY(calc(1 + 4 / var(--strap-px)));animation-timing-function:ease-in-out}
+  90.898%{transform:scaleY(calc(1 - 2 / var(--strap-px)));animation-timing-function:ease-out}
   100%{transform:scaleY(1)}
 }
 @keyframes lanyard-catch-ring{
-  0%,69%{opacity:0;transform:translateY(0)}
-  72.727%{opacity:1;transform:translateY(0);animation-timing-function:ease-out}
-  82%{opacity:1;transform:translateY(var(--catch-stretch));animation-timing-function:cubic-bezier(.2,.7,.3,1)}
+  0%,41%{opacity:0;transform:translateY(0)}
+  43.114%{opacity:1;transform:translateY(0);animation-timing-function:cubic-bezier(.12,.55,.3,1)}
+  55.629%{opacity:1;transform:translateY(22px);animation-timing-function:ease-in-out}
+  69.281%{opacity:1;transform:translateY(-8px);animation-timing-function:ease-in-out}
+  81.796%{opacity:1;transform:translateY(4px);animation-timing-function:ease-in-out}
+  90.898%{opacity:1;transform:translateY(-2px);animation-timing-function:ease-out}
   100%{opacity:1;transform:translateY(0)}
 }
-@media(min-width:1024px){.about .lanyard-attachment{--strap-length:200px}.about .lanyard-attachment .strap{height:var(--strap-length)}}
+@media(min-width:1024px){.about .lanyard-attachment{--strap-px:200}.about .lanyard-attachment .strap{height:var(--strap-length)}}
 @media(prefers-reduced-motion:reduce){
   .lanyard-attachment .strap,.lanyard-attachment .ring2,.lanyard-attachment .lanyard-card-unit{animation:none!important;transform:none!important;opacity:1!important}
   .lanyard-attachment .dh{opacity:1}
