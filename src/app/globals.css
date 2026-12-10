@@ -18,9 +18,9 @@ header{position:fixed;top:0;left:0;right:0;z-index:50;padding:calc(14px + env(sa
 .burger{background:none;border:0;width:30px;height:20px;position:relative;cursor:pointer;z-index:60}
 .burger span{position:absolute;left:0;right:0;height:2px;background:#fff;transition:.3s}
 .burger span:nth-child(1){top:0}.burger span:nth-child(2){top:9px}.burger span:nth-child(3){top:18px}
-.open .burger span:nth-child(1){top:9px;transform:rotate(45deg)}.open .burger span:nth-child(2){opacity:0}.open .burger span:nth-child(3){top:9px;transform:rotate(-45deg)}
+/* The menu's own X is revealed by the circle; the underlying hamburger stays stable. */
 nav.menu{position:fixed;inset:0;background:var(--red);z-index:55;display:flex;flex-direction:column;justify-content:center;padding:0 32px;clip-path:circle(0 at calc(100% - 36px) 34px);transition:clip-path .6s cubic-bezier(.7,0,.2,1)}
-.open nav.menu{clip-path:circle(150% at calc(100% - 36px) 34px)}
+
 nav.menu a.l{font:800 clamp(34px,8vw,64px)/1.35 'Unbounded'}
 nav.menu a.l:hover{padding-left:12px;transition:.2s}
 .btn{display:inline-block;padding:13px 26px;border-radius:99px;font-weight:700;font-size:14px;transition:.25s}
@@ -283,17 +283,37 @@ nav.menu a.l{font-weight:800;font-size:clamp(40px,10.5vw,72px);line-height:1.22;
 .ti svg{width:min(54px,100%);height:auto;aspect-ratio:1;margin:0 auto}
 .proc h2{text-wrap:balance}
 .about .stat b span{color:var(--red)}
-nav.menu{visibility:hidden;clip-path:circle(0px at var(--ox,60px) var(--oy,24px));transition:clip-path .65s cubic-bezier(.5,0,.2,1),visibility 0s .65s}
-.open nav.menu{visibility:visible;clip-path:circle(var(--r,150%) at var(--ox,60px) var(--oy,24px));transition:clip-path .85s cubic-bezier(.7,0,.2,1),visibility 0s}
-nav.menu a.l,.hm{opacity:0;transform:translateY(44px);transition:opacity .2s,transform .2s}
-.open nav.menu a.l,.open .hm{opacity:1;transform:none;transition:opacity .6s calc(.4s + var(--k)*.07s),transform .8s cubic-bezier(.2,.8,.2,1) calc(.4s + var(--k)*.07s)}
+/* Match the signature preloader: start at the real dot radius, then
+   use the same easing for the expansion and contraction. */
+nav.menu{
+  visibility:hidden;
+  clip-path:circle(var(--menu-dot-radius,4px) at var(--menu-x,var(--ox)) var(--menu-y,var(--oy)));
+  transition:clip-path .76s cubic-bezier(.77,0,.18,1),visibility 0s .76s;
+  pointer-events:none;
+  isolation:isolate;
+}
+nav.menu.is-open{
+  visibility:visible;
+  clip-path:circle(var(--menu-cover-radius,var(--r)) at var(--menu-x,var(--ox)) var(--menu-y,var(--oy)));
+  transition:clip-path .65s cubic-bezier(.7,0,.2,1),visibility 0s;
+  pointer-events:auto;
+}
+nav.menu a.l,nav.menu .hm{opacity:0;transform:translateY(18px);transition:opacity .28s ease,transform .34s cubic-bezier(.77,0,.18,1)}
+nav.menu.is-open a.l,nav.menu.is-open .hm{opacity:1;transform:none;transition:opacity .42s calc(.20s + var(--k)*.055s),transform .52s cubic-bezier(.2,.8,.2,1) calc(.20s + var(--k)*.055s)}
 body.open{overflow:hidden}
 nav.menu{background-color:var(--red);background-image:radial-gradient(rgba(0,0,0,.11) 1.3px,transparent 1.7px);background-size:22px 22px}
 nav.menu a.l{color:#000;font-size:clamp(28px,8vw,60px);line-height:1.75;letter-spacing:-.02em}
 .hm .btn{display:block;width:100%;text-align:center;padding:19px 24px;font-size:17px;font-weight:700}
-body.open header{background:rgba(70,10,10,.96);backdrop-filter:none}
+/* Keep the original header background during the entire reveal. */
 /* open-menu look: all black on red, no dot, no dark bar */
-nav.menu{background-color:var(--red);background-image:radial-gradient(#0000001a 1.5px,transparent 1.5px);background-size:28px 28px}
+nav.menu{background-color:var(--red);background-image:none}
+nav.menu::before{
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background-image:radial-gradient(#0000001a 1.5px,transparent 1.5px);
+  background-size:28px 28px;
+  opacity:0;transition:opacity .24s ease;
+}
+nav.menu.is-open::before{opacity:1;transition:opacity .30s ease .12s}
 nav.menu a.l{color:#000;font-size:clamp(28px,8.5vw,56px);line-height:1.62}
 .hm{width:100%;margin-top:30px!important}.hm .btn{display:block;text-align:center;padding:18px 24px;font-size:16px}
 .nh{position:absolute;top:0;left:0;right:0;padding:calc(14px + env(safe-area-inset-top,0px)) 22px 14px;display:flex;justify-content:space-between;align-items:center}
@@ -978,3 +998,5 @@ html.lanyard-drag-active body{-webkit-user-select:none;user-select:none}
   .proc .step::after { transition:transform .25s ease-out; }
   .proc .step.rv { transition:opacity .35s ease,transform .6s cubic-bezier(.2,.8,.2,1); }
 }
+
+@media(prefers-reduced-motion:reduce){nav.menu,nav.menu.is-open{transition:none!important}}
