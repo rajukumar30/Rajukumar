@@ -24,51 +24,71 @@ export default function Header({ brand, menu, cta, homeHref = "#top" }: Props) {
   const burger = useRef<HTMLButtonElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
   const pendingHref = useRef<string | null>(null)
-  const [visible, setVisible] = useState(false)
+  const geometry = useRef<Record<string, string>>({})
 
   /** Publishes the dot position + the radius needed to cover the screen as CSS variables. */
   const measureOrigin = useCallback(() => {
     const el = dot.current
     const layer = menuLayer.current
     if (!el || !layer) return
+    // Read all geometry before writing any styles. Cache values so resize
+    // notifications that do not change the layout do not invalidate it.
+    if (window.matchMedia('(min-width: 1024px)').matches) return
     const r = el.getBoundingClientRect()
     const bounds = layer.getBoundingClientRect()
-    const x = r.left + r.width / 2
-    const y = r.top + r.height / 2
-    // Menu measurements stay local. The preloader owns its own geometry.
-    const W = bounds.width || window.innerWidth
-    const H = bounds.height || window.innerHeight
-    const lx = x - bounds.left
-    const ly = y - bounds.top
-    const radius = Math.ceil(Math.hypot(Math.max(Math.abs(lx), Math.abs(W - lx)),
-      Math.max(Math.abs(ly), Math.abs(H - ly)))) + 16
-    layer.style.setProperty('--menu-x', `${lx}px`)
-    layer.style.setProperty('--menu-y', `${ly}px`)
-    layer.style.setProperty('--menu-dot-radius', `${Math.min(r.width, r.height) / 2}px`)
-    layer.style.setProperty('--menu-cover-radius', `${radius}px`)
-    // Position the black logo and close icon using the actual white header
-    // geometry. The single parent clip-path reveals the identical lettering
-    // pixel by pixel; no colour or opacity timing is required.
     const logoBounds = el.parentElement?.getBoundingClientRect()
     const buttonBounds = burger.current?.getBoundingClientRect()
     const headerBounds = el.closest('header')?.getBoundingClientRect()
+    if (!bounds.width || !bounds.height) return
+    const lx = r.left + r.width / 2 - bounds.left
+    const ly = r.top + r.height / 2 - bounds.top
+    const radius = Math.ceil(Math.hypot(
+      Math.max(Math.abs(lx), Math.abs(bounds.width - lx)),
+      Math.max(Math.abs(ly), Math.abs(bounds.height - ly))
+    )) + 16
+    const values: Record<string, number> = {
+      '--menu-x': lx,
+      '--menu-y': ly,
+      '--menu-dot-radius': Math.min(r.width, r.height) / 2,
+      '--menu-cover-radius': radius,
+    }
     if (logoBounds) {
-      layer.style.setProperty('--menu-logo-left', `${logoBounds.left - bounds.left}px`)
-      layer.style.setProperty('--menu-logo-top', `${logoBounds.top - bounds.top}px`)
-      layer.style.setProperty('--menu-logo-width', `${logoBounds.width}px`)
-      layer.style.setProperty('--menu-logo-height', `${logoBounds.height}px`)
+      values['--menu-logo-left'] = logoBounds.left - bounds.left
+      values['--menu-logo-top'] = logoBounds.top - bounds.top
+      values['--menu-logo-width'] = logoBounds.width
+      values['--menu-logo-height'] = logoBounds.height
     }
     if (buttonBounds) {
-      layer.style.setProperty('--menu-button-left', `${buttonBounds.left - bounds.left}px`)
-      layer.style.setProperty('--menu-button-top', `${buttonBounds.top - bounds.top}px`)
-      layer.style.setProperty('--menu-button-width', `${buttonBounds.width}px`)
-      layer.style.setProperty('--menu-button-height', `${buttonBounds.height}px`)
+      values['--menu-button-left'] = buttonBounds.left - bounds.left
+      values['--menu-button-top'] = buttonBounds.top - bounds.top
+      values['--menu-button-width'] = buttonBounds.width
+      values['--menu-button-height'] = buttonBounds.height
     }
-    if (headerBounds) layer.style.setProperty('--menu-header-height', `${headerBounds.height}px`)
+    if (headerBounds) values['--menu-header-height'] = headerBounds.height
+    for (const [key, number] of Object.entries(values)) {
+      const value = `${number}px`
+      if (geometry.current[key] !== value) {
+        layer.style.setProperty(key, value)
+        geometry.current[key] = value
+      }
+    }
   }, [])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     measureOrigin()
+  }, [measureOrigin])
+
+  useEffect(() => {
+    let frame = 0
+    let active = true
+    const scheduleMeasure = () => {
+      if (!active || frame) return
+      frame = window.requestAnimationFrame(() => {
+        frame = 0
+        measureOrigin()
+      })
+    }
+    scheduleMeasure()
     const onScroll = () => setScrolled(window.scrollY > 60)
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
@@ -80,16 +100,15 @@ export default function Header({ brand, menu, cta, homeHref = "#top" }: Props) {
     const onDesktop = () => {
       if (desktop.matches) {
         setOpen(false)
-        setVisible(false)
         pendingHref.current = null
         document.body.classList.remove('open')
       }
-      measureOrigin()
+      scheduleMeasure()
     }
     desktop.addEventListener('change', onDesktop)
-    window.addEventListener('resize', measureOrigin)
-    window.visualViewport?.addEventListener('resize', measureOrigin)
-    const observer = new ResizeObserver(measureOrigin)
+    window.addEventListener('resize', scheduleMeasure)
+    window.visualViewport?.addEventListener('resize', scheduleMeasure)
+    const observer = new ResizeObserver(scheduleMeasure)
     if (dot.current?.parentElement) observer.observe(dot.current.parentElement)
     const originalHeader = dot.current?.closest('header')
     if (originalHeader) observer.observe(originalHeader)
@@ -97,11 +116,13 @@ export default function Header({ brand, menu, cta, homeHref = "#top" }: Props) {
     if (menuLayer.current) observer.observe(menuLayer.current)
     window.addEventListener('scroll', onScroll, { passive: true })
     window.addEventListener('keydown', onKey)
-    document.fonts?.ready.then(measureOrigin)
+    document.fonts?.ready.then(scheduleMeasure)
     return () => {
+      active = false
+      window.cancelAnimationFrame(frame)
       desktop.removeEventListener('change', onDesktop)
-      window.removeEventListener('resize', measureOrigin)
-      window.visualViewport?.removeEventListener('resize', measureOrigin)
+      window.removeEventListener('resize', scheduleMeasure)
+      window.visualViewport?.removeEventListener('resize', scheduleMeasure)
       observer.disconnect()
       window.removeEventListener('scroll', onScroll)
       window.removeEventListener('keydown', onKey)
@@ -116,17 +137,11 @@ export default function Header({ brand, menu, cta, homeHref = "#top" }: Props) {
     const desktop = window.matchMedia('(min-width: 1024px)').matches
     if (open && !desktop) {
       document.body.classList.add('open')
-      measureOrigin()
-      setVisible(true)
       return
     }
-    if (!document.body.classList.contains('open')) {
-      setVisible(false)
-      return
-    }
+    if (!document.body.classList.contains('open')) return
     const release = () => {
       document.body.classList.remove('open')
-      setVisible(false)
       const href = pendingHref.current
       pendingHref.current = null
       if (href) {
@@ -160,12 +175,11 @@ export default function Header({ brand, menu, cta, homeHref = "#top" }: Props) {
 
   const close = () => {
     if (menuLayer.current?.contains(document.activeElement)) burger.current?.focus({ preventScroll: true })
-    measureOrigin()
     setOpen(false)
   }
   const toggle = () => {
     pendingHref.current = null
-    measureOrigin()
+    // Geometry is ready before the tap. No forced layout at animation start.
     setOpen((o) => !o)
   }
   const navigate = (event: React.MouseEvent<HTMLAnchorElement>, href: string) => {
@@ -175,8 +189,24 @@ export default function Header({ brand, menu, cta, homeHref = "#top" }: Props) {
     close()
   }
   useEffect(() => {
-    if (open && document.activeElement === burger.current) {
-      closeButton.current?.focus({ preventScroll: true })
+    if (!open || document.activeElement !== burger.current) return
+    // Transfer keyboard focus after the reveal, not during its first frame.
+    // Touch users do not need a scripted focus change.
+    if (!burger.current?.matches(':focus-visible')) return
+    const layer = menuLayer.current
+    const focusClose = () => closeButton.current?.focus({ preventScroll: true })
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      focusClose()
+      return
+    }
+    const onEnd = (event: TransitionEvent) => {
+      if (event.target === layer && event.propertyName === 'clip-path') focusClose()
+    }
+    layer?.addEventListener('transitionend', onEnd)
+    const timer = window.setTimeout(focusClose, 540)
+    return () => {
+      window.clearTimeout(timer)
+      layer?.removeEventListener('transitionend', onEnd)
     }
   }, [open])
 
@@ -198,7 +228,7 @@ export default function Header({ brand, menu, cta, homeHref = "#top" }: Props) {
         </button>
       </header>
 
-      <nav id="mobile-menu" ref={menuLayer} className={`menu${open ? ' is-open' : ''}${visible ? ' is-visible' : ''}`} aria-label="Main menu" aria-hidden={!open} inert={!open}>
+      <nav id="mobile-menu" ref={menuLayer} className={`menu${open ? ' is-open' : ''}`} aria-label="Main menu" aria-hidden={!open} inert={!open}>
         <div className="nh">
           <a className="logo" href={homeHref} onClick={(event) => navigate(event, homeHref)}>
             {brand}
