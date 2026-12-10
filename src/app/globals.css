@@ -890,3 +890,46 @@ html.lanyard-drag-active body{-webkit-user-select:none;user-select:none}
   .about .grid { grid-template-columns:minmax(0,300px) minmax(0,1fr); gap:clamp(36px,5vw,60px); }
   .about h2 { font-size:clamp(62px,7vw,84px); }
 }
+
+/* Consistent centered page frame: avoid a wide grid track whose capped
+   text leaves unused space on its right. Keep the mobile/portrait layout. */
+@media (min-width:820px) and (orientation:landscape) {
+  .about .grid {
+    grid-template-columns:minmax(0,300px) minmax(0,560px);
+    justify-content:center;
+    gap:clamp(36px,6vw,84px);
+  }
+  .about .grid > .rv { width:100%; }
+  .about .stats,.about .grid > .rv > p { max-width:100%; }
+}
+@media (min-width:820px) and (max-width:1366px) and (orientation:landscape) {
+  :root {
+    --landscape-frame:1200px;
+    --landscape-gutter:clamp(32px,5.2vw,64px);
+  }
+  .wrap,.site-end .wrap,.hero .hc {
+    width:100%;
+    max-width:var(--landscape-frame);
+    margin-inline:auto;
+    padding-inline:var(--landscape-gutter);
+  }
+  header {
+    padding-inline:max(var(--landscape-gutter),calc((100% - var(--landscape-frame))/2 + var(--landscape-gutter)));
+  }
+  .about .grid {
+    grid-template-columns:minmax(0,300px) minmax(0,560px);
+    justify-content:center;
+    gap:clamp(36px,5.5vw,74px);
+    padding-inline:var(--landscape-gutter);
+  }
+  .about .lan { justify-self:center; width:100%; }
+  .about .id2 { max-width:100%; }
+  .hero .hc > * { max-width:43%; }
+  .hero .hc .btns { max-width:46%; flex-wrap:wrap; }
+  .hero p.lead { max-width:min(43%,440px); }
+}
+@media (min-width:820px) and (max-width:1023px) and (orientation:landscape) {
+  .about .grid { grid-template-columns:minmax(0,260px) minmax(0,560px); }
+  .hero .hc { padding-top:calc(var(--nav-height) + 24px); padding-bottom:104px; }
+  .hero h1 { font-size:clamp(38px,5.2vw,54px); }
+}
