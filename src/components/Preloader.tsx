@@ -20,8 +20,8 @@ export default function Preloader({ brand }: { brand: string }) {
     const source = dot.current
     if (!layer || !logo || !source) return
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
-    // Play the introduction on every full page load, including hash URLs.
-    // Leave native fragment scrolling intact underneath the fixed overlay.
+    // Native hash navigation and back/forward restoration remain intact.
+    // Only a normal homepage visit/reload is forced to start at the top.
     if (motion.matches) {
       document.body.classList.add('go')
       setGone(true)
@@ -29,6 +29,31 @@ export default function Preloader({ brand }: { brand: string }) {
     }
 
     let active = true
+    const html = document.documentElement
+    const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined
+    const startAtTop = () => location.pathname === '/' && !location.hash &&
+      nav?.type !== 'back_forward'
+    const resetTop = () => {
+      if (startAtTop()) window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+    }
+    // CSS blocks native scrolling, and non-passive capture listeners stop
+    // scroll gestures even on mobile browsers with unusual overflow handling.
+    const blockScroll = (event: Event) => {
+      if (event.cancelable) event.preventDefault()
+    }
+    const blockScrollKeys = (event: KeyboardEvent) => {
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp',
+        'PageDown', 'Home', 'End', ' ', 'Spacebar', 'Tab'].includes(event.key)) {
+        blockScroll(event)
+      }
+    }
+    const scrollEvents = ['wheel', 'touchstart', 'touchmove'] as const
+    html.classList.add('preloader-scroll-lock')
+    for (const type of scrollEvents) {
+      window.addEventListener(type, blockScroll, { capture: true, passive: false })
+    }
+    window.addEventListener('keydown', blockScrollKeys, true)
+    resetTop()
     const target = document.querySelector<HTMLElement>('header .logo i')
     const measure = () => {
       if (!active) return
@@ -59,6 +84,8 @@ export default function Preloader({ brand }: { brand: string }) {
     }
 
     const finish = () => {
+      if (!active) return
+      resetTop()
       document.body.classList.add('go')
       setGone(true)
     }
@@ -81,6 +108,9 @@ export default function Preloader({ brand }: { brand: string }) {
 
     return () => {
       active = false
+      for (const type of scrollEvents) window.removeEventListener(type, blockScroll, true)
+      window.removeEventListener('keydown', blockScrollKeys, true)
+      html.classList.remove('preloader-scroll-lock')
       clearTimeout(go)
       clearTimeout(remove)
       observer.disconnect()
@@ -94,7 +124,29 @@ export default function Preloader({ brand }: { brand: string }) {
 
   if (gone) return null
   return (
-    <div className="pre signature-pre" ref={root} aria-hidden="true">
+    <div className="pre signature-pre" ref={root} aria-hidden="true" style={{ touchAction: 'none', overscrollBehavior: 'none' }}>
+      <style>{`
+        html.preloader-scroll-lock {
+          overflow-y: hidden !important;
+          overscroll-behavior: none;
+          touch-action: none;
+          scroll-behavior: auto !important;
+          scrollbar-gutter: stable;
+        }
+        /* Before hydration, prevent scrolling as soon as the overlay is
+           rendered. The six-second failsafe restores scroll if JS fails,
+           matching the existing visual failsafe. No-JS and reduced-motion
+           visitors are not locked. */
+        @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+          html:has(.signature-pre):not(.preloader-scroll-lock) {
+            animation: preloader-initial-scroll-lock 6s step-end both;
+          }
+          @keyframes preloader-initial-scroll-lock {
+            from { overflow-y: hidden; touch-action: none; overscroll-behavior: none; }
+            to { overflow-y: visible; touch-action: auto; overscroll-behavior: auto; }
+          }
+        }
+      `}</style>
       <div className="signature-black">
         <div className="signature-mark" ref={mark}>
           <span className="signature-by">{word.slice(0, 2)}</span>
