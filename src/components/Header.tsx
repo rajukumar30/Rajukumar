@@ -13,8 +13,8 @@ interface Props {
 
 /**
  * Fixed header + full-screen menu. The menu circle grows out of the red dot
- * next to the logo and shrinks back into it. A single header stays above the
- * clipped menu, with coordinated colour and icon transitions.
+ * next to the logo and shrinks back into it. A black copy of the logo and the X
+ * lives inside the menu so the circle itself reveals them (no colour fades).
  */
 export default function Header({ brand, menu, cta, homeHref = "#top" }: Props) {
   const [open, setOpen] = useState(false)
@@ -22,6 +22,10 @@ export default function Header({ brand, menu, cta, homeHref = "#top" }: Props) {
   const dot = useRef<HTMLElement>(null)
   const menuLayer = useRef<HTMLElement>(null)
   const burger = useRef<HTMLButtonElement>(null)
+  const closeButton = useRef<HTMLButtonElement>(null)
+  const pendingHref = useRef<string | null>(null)
+  const [headerCovered, setHeaderCovered] = useState(false)
+  const [visible, setVisible] = useState(false)
 
   /** Publishes the dot position + the radius needed to cover the screen as CSS variables. */
   const measureOrigin = useCallback(() => {
@@ -32,20 +36,13 @@ export default function Header({ brand, menu, cta, homeHref = "#top" }: Props) {
     const bounds = layer.getBoundingClientRect()
     const x = r.left + r.width / 2
     const y = r.top + r.height / 2
-    // Keep the existing global origin for the preloader fallback, but
-    // calculate the menu clip in its own fixed layer's coordinates.
-    const style = document.documentElement.style
-    const headerHeight = el.closest('header')?.getBoundingClientRect().height
-    if (headerHeight) style.setProperty('--site-header-height', `${headerHeight}px`)
-    style.setProperty('--ox', `${x}px`)
-    style.setProperty('--oy', `${y}px`)
+    // Menu measurements stay local. The preloader owns its own geometry.
     const W = bounds.width || window.innerWidth
     const H = bounds.height || window.innerHeight
     const lx = x - bounds.left
     const ly = y - bounds.top
     const radius = Math.ceil(Math.hypot(Math.max(Math.abs(lx), Math.abs(W - lx)),
       Math.max(Math.abs(ly), Math.abs(H - ly)))) + 16
-    style.setProperty('--r', `${radius}px`)
     layer.style.setProperty('--menu-x', `${lx}px`)
     layer.style.setProperty('--menu-y', `${ly}px`)
     layer.style.setProperty('--menu-dot-radius', `${Math.min(r.width, r.height) / 2}px`)
@@ -65,6 +62,9 @@ export default function Header({ brand, menu, cta, homeHref = "#top" }: Props) {
     const onDesktop = () => {
       if (desktop.matches) {
         setOpen(false)
+        setVisible(false)
+        setHeaderCovered(false)
+        pendingHref.current = null
         document.body.classList.remove('open')
       }
       measureOrigin()
@@ -74,8 +74,6 @@ export default function Header({ brand, menu, cta, homeHref = "#top" }: Props) {
     window.visualViewport?.addEventListener('resize', measureOrigin)
     const observer = new ResizeObserver(measureOrigin)
     if (dot.current?.parentElement) observer.observe(dot.current.parentElement)
-    const header = dot.current?.closest('header')
-    if (header) observer.observe(header)
     if (menuLayer.current) observer.observe(menuLayer.current)
     window.addEventListener('scroll', onScroll, { passive: true })
     window.addEventListener('keydown', onKey)
@@ -90,27 +88,52 @@ export default function Header({ brand, menu, cta, homeHref = "#top" }: Props) {
     }
   }, [measureOrigin])
 
-  // Lock the underlying page until the circle has contracted. Keep this
-  // separate from the visual open state so the header never flashes.
+  // Keep the original preloader/header arrangement. The menu alone owns
+  // this transition state and scroll lock. Header copy appears only after
+  // the circle has covered it, preventing split-colour lettering.
   useLayoutEffect(() => {
-    if (open) {
+    const layer = menuLayer.current
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const desktop = window.matchMedia('(min-width: 1024px)').matches
+    if (open && !desktop) {
       document.body.classList.add('open')
       measureOrigin()
+      setVisible(true)
+      setHeaderCovered(reduced)
+      const timer = window.setTimeout(() => setHeaderCovered(true), reduced ? 0 : 720)
+      return () => window.clearTimeout(timer)
+    }
+    setHeaderCovered(false)
+    if (!document.body.classList.contains('open')) {
+      setVisible(false)
       return
     }
-    if (!document.body.classList.contains('open')) return
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
-        window.matchMedia('(min-width: 1024px)').matches) {
+    const release = () => {
       document.body.classList.remove('open')
-      return
+      setVisible(false)
+      const href = pendingHref.current
+      pendingHref.current = null
+      if (href) {
+        if (href.startsWith('#')) {
+          if (href === '#top') {
+            history.pushState(null, '', href)
+            window.scrollTo({top:0,behavior:reduced?'instant':'smooth'})
+          } else {
+            const destination = document.getElementById(href.slice(1))
+            if (destination) {
+              history.pushState(null, '', href)
+              destination.scrollIntoView({behavior:reduced?'instant':'smooth'})
+            } else location.hash = href
+          }
+        } else window.location.assign(href)
+      }
     }
-    const release = () => document.body.classList.remove('open')
-    const layer = menuLayer.current
-    const onEnd = (e: TransitionEvent) => {
-      if (e.target === layer && e.propertyName === 'clip-path') release()
+    if (reduced || desktop) { release(); return }
+    const onEnd = (event: TransitionEvent) => {
+      if (event.target === layer && event.propertyName === 'clip-path') release()
     }
     layer?.addEventListener('transitionend', onEnd)
-    const timer = window.setTimeout(release, 880)
+    const timer = window.setTimeout(release, 930)
     return () => {
       window.clearTimeout(timer)
       layer?.removeEventListener('transitionend', onEnd)
@@ -125,13 +148,23 @@ export default function Header({ brand, menu, cta, homeHref = "#top" }: Props) {
     setOpen(false)
   }
   const toggle = () => {
+    pendingHref.current = null
     measureOrigin()
     setOpen((o) => !o)
   }
+  const navigate = (event: React.MouseEvent<HTMLAnchorElement>, href: string) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+    event.preventDefault()
+    pendingHref.current = href
+    close()
+  }
+  useEffect(() => {
+    if (open && headerCovered) closeButton.current?.focus({ preventScroll: true })
+  }, [open, headerCovered])
+
   return (
     <>
-      <div className={`site-header-backdrop${scrolled ? ' sc' : ''}`} aria-hidden="true" />
-      <header className={`site-header${scrolled ? ' sc' : ''}${open ? ' menu-active' : ''}`}>
+      <header className={scrolled ? 'sc' : undefined}>
         <a href={homeHref} className="logo" onClick={close}>
           {brand}
           <i ref={dot} />
@@ -140,21 +173,30 @@ export default function Header({ brand, menu, cta, homeHref = "#top" }: Props) {
           {menu.map(item => <a key={item.href} href={item.href}>{item.label}</a>)}
         </nav>
         <a className="desktop-hire" href="#contact">{cta}</a>
-        <button ref={burger} className="burger" type="button" aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} aria-controls="mobile-menu" onClick={toggle}>
+        <button ref={burger} className="burger" type="button" aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} onClick={toggle}>
           <span />
           <span />
           <span />
         </button>
       </header>
 
-      <nav id="mobile-menu" ref={menuLayer} className={`menu${open ? ' is-open' : ''}`} aria-label="Main menu" aria-hidden={!open} inert={!open}>
+      <nav ref={menuLayer} className={`menu${open ? ' is-open' : ''}${visible ? ' is-visible' : ''}${headerCovered ? ' header-covered' : ''}`} aria-label="Main menu" aria-hidden={!open} inert={!open}>
+        <div className="nh">
+          <a className="logo" href={homeHref} onClick={(event) => navigate(event, homeHref)}>
+            {brand}
+          </a>
+          <button ref={closeButton} className="xb" type="button" aria-label="Close menu" onClick={close}>
+            <span />
+            <span />
+          </button>
+        </div>
         {menu.map((item, i) => (
-          <a key={item.href} className="l" style={cssVars({ '--k': i })} href={item.href} onClick={close}>
+          <a key={item.href} className="l" style={cssVars({ '--k': i })} href={item.href} onClick={(event) => navigate(event, item.href)}>
             {item.label}
           </a>
         ))}
         <div className="hm" style={cssVars({ '--k': menu.length })}>
-          <a className="btn k" href="#contact" onClick={close}>
+          <a className="btn k" href="#contact" onClick={(event) => navigate(event, '#contact')}>
             {cta}
           </a>
         </div>
