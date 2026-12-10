@@ -295,7 +295,7 @@ nav.menu{
 nav.menu.is-open{
   visibility:visible;
   clip-path:circle(var(--menu-cover-radius,var(--r)) at var(--menu-x,var(--ox)) var(--menu-y,var(--oy)));
-  transition:clip-path .55s cubic-bezier(.35,.15,.65,.85),visibility 0s;
+  transition:clip-path .49s cubic-bezier(.35,.15,.65,.85),visibility 0s;
   pointer-events:auto;
 }
 /* On close, the circle itself hides content. Reset its entrance pose
