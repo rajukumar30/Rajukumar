@@ -127,7 +127,7 @@ export default function Header({ brand, menu, cta, homeHref = "#top" }: Props) {
       if (event.target === layer && event.propertyName === 'clip-path') release()
     }
     layer?.addEventListener('transitionend', onEnd)
-    const timer = window.setTimeout(release, 440)
+    const timer = window.setTimeout(release, 520)
     return () => {
       window.clearTimeout(timer)
       layer?.removeEventListener('transitionend', onEnd)
