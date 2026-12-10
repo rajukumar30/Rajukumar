@@ -335,6 +335,9 @@ nav.menu a.l{color:#000;font-size:clamp(28px,8.5vw,56px);line-height:1.62}
 .end-phone-panel::before{content:"";position:absolute;z-index:-1;inset:0;background:radial-gradient(ellipse 60% 78% at 50% 80%,color-mix(in srgb,var(--red) 6%,transparent),transparent 75%);pointer-events:none}
 .end-phone{display:inline-block;padding:14px 4px;font:800 clamp(36px,7.4vw,75px)/1.05 'Outfit',sans-serif;font-variant-numeric:lining-nums;letter-spacing:-.055em;color:color-mix(in srgb,var(--ink) 38%,var(--bg));transition:color .35s ease}
 .end-phone:hover,.end-phone:focus-visible,.end-phone:active{color:var(--ink)}
+.end-phone{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.end-phone:active{background:transparent}
+.end-phone:focus-visible{outline:2px solid var(--red);outline-offset:5px;border-radius:6px}
 .end-contact-grid{display:grid;gap:32px;padding-top:clamp(36px,6vw,70px);padding-bottom:clamp(30px,5vw,55px)}
 .end-group{min-width:0}
 .site-end .end-label{font:500 10px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;text-transform:uppercase;letter-spacing:.23em;color:var(--mute);margin:0 0 12px}
