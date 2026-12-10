@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import type { SiteContent } from '@/types'
+import BrandParts from './BrandParts'
 
 export default function Footer({ footer }: { footer: SiteContent['footer'] }) {
   const [filled, setFilled] = useState(false)
@@ -12,13 +13,12 @@ export default function Footer({ footer }: { footer: SiteContent['footer'] }) {
     setFilled(true)
     timer.current = setTimeout(() => { setFilled(false); timer.current = null }, 750)
   }
-  const brand = footer.bigText.replace(/\.$/, '')
 
   return (
     <div className="end-footer wrap">
       <div className="end-signature">
         <button type="button" className={`end-wordmark${filled ? ' end-wordmark-filled' : ''}`} onClick={animate} aria-label="Animate byraju wordmark">
-          <span className="end-brand-by">{brand.slice(0, 2)}</span><span className="end-brand-name">{brand.slice(2)}</span><span className="end-brand-dot">.</span>
+          <BrandParts brand={footer.bigText} variant="footer" />
         </button>
       </div>
       <div className="end-credit">

@@ -19,10 +19,7 @@ export default function Process({ process }: { process: SiteContent['process'] }
     const ink = tl.querySelector<SVGPathElement>('.curve-progress')!
     const desktop = window.matchMedia('(min-width: 1024px)')
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
-    // Let the browser draw the line on its scroll timeline. Cards use a short
-    // time-based transition so a mouse-wheel notch cannot skip their pop-in.
-    const nativeScroll = CSS.supports('animation-timeline: scroll(root block)') &&
-      CSS.supports('animation-range: 100px 200px')
+    // The line and card reveals share one measured scroll position.
     const inkLayer = tl.querySelector<SVGSVGElement>('.process-curve-ink')!
     let frame = 0
     let dirty = true
@@ -35,7 +32,6 @@ export default function Process({ process }: { process: SiteContent['process'] }
 
     const measure = () => {
       const wide = desktop.matches
-      const reduced = reducedMotion.matches
       height = tl.clientHeight
       viewport = window.innerHeight
       origin = tl.getBoundingClientRect().top + window.scrollY
@@ -48,7 +44,6 @@ export default function Process({ process }: { process: SiteContent['process'] }
           x: el.offsetLeft + el.offsetWidth / 2, last: NaN,
         }
       })
-      const base = origin - viewport * .76
       if (wide && positions.length) {
         const points = [{ x: width / 2, y: 0 }, ...positions.map(p => ({ x: p.x, y: p.top + p.pinCenter }))]
         const path = points.slice(1).reduce((d, p, i) => {
@@ -58,8 +53,6 @@ export default function Process({ process }: { process: SiteContent['process'] }
         }, 'M ' + points[0].x + ' 0')
         curve.setAttribute('d', path)
         ink.setAttribute('d', path)
-        inkLayer.style.setProperty('--line-start', base + 'px')
-        inkLayer.style.setProperty('--line-end', (base + height) + 'px')
         positions.forEach((p, i) => {
           p.el.style.setProperty('--pin-y', p.pinCenter + 'px')
           p.el.style.setProperty('--start-tilt', (i % 2 === 0 ? -9 : 9) + 'deg')
@@ -71,7 +64,7 @@ export default function Process({ process }: { process: SiteContent['process'] }
           p.el.style.removeProperty('opacity')
         })
       }
-      tl.classList.toggle('native-process-motion', wide && nativeScroll && !reduced)
+      tl.classList.remove('native-process-motion')
       tl.classList.toggle('desktop-process-ready', wide)
       dirty = false
       lastProgress = NaN
@@ -83,18 +76,16 @@ export default function Process({ process }: { process: SiteContent['process'] }
       const wide = desktop.matches
       const reduced = reducedMotion.matches
       const top = wide ? origin - window.scrollY : tl.getBoundingClientRect().top
-      const raw = viewport * (wide ? .76 : .6) - top
+      const raw = viewport * .76 - top
       const progress = reduced ? height : Math.min(Math.max(raw, 0), height)
       if (wide) {
-        if ((!nativeScroll || reduced) && progress !== lastProgress) {
+        if (progress !== lastProgress) {
           inkLayer.style.clipPath = 'inset(0 0 ' + (100 * (1 - progress / Math.max(1, height))) + '% 0)'
           lastProgress = progress
         }
-        // A short eased transition is independent of scroll distance and speed.
-        // Start just before the red curve reaches the fixed white pin.
-        const lead = Math.max(56, Math.min(110, viewport * .12))
+        // Reveal only after the same red line has arrived at the pin.
         positions.forEach(p => {
-          const threshold = p.top + p.pinCenter - lead
+          const threshold = p.top + p.pinCenter
           // Reset once the card has passed behind the fixed header, so it
           // can pop in again when scrolling upward into the viewport.
           // Both edges use a small hysteresis band to avoid flicker.
@@ -110,16 +101,20 @@ export default function Process({ process }: { process: SiteContent['process'] }
           p.el.classList.toggle('in', visible)
         })
       } else {
-        fill.style.height = progress + 'px'
-        positions.forEach(({ el, top: cardTop, height: cardHeight, pinCenter }, i) => {
+        if (progress !== lastProgress) {
+          fill.style.height = progress + 'px'
+          lastProgress = progress
+        }
+        positions.forEach(({ el, top: cardTop, height: cardHeight, pinCenter }) => {
           const reached = reduced || progress >= cardTop + pinCenter
           const viewportTop = top + cardTop
           const above = viewportTop + cardHeight <= 0
           const d = Math.max(-1, Math.min(1, (viewportTop + cardHeight / 2 - viewport / 2) / (viewport / 2)))
           el.style.removeProperty('opacity')
           el.style.setProperty('--m', (0.3 + 0.9 * Math.abs(d)).toFixed(3))
-          el.style.setProperty('--dx', (d * (i % 2 ? -18 : 18)).toFixed(1))
-          el.style.transformOrigin = '50% 0'
+          // Keep the white pin on the central line while the card sways.
+          el.style.setProperty('--dx', '0')
+          el.style.transformOrigin = '50% ' + pinCenter + 'px'
           el.style.transform = !reduced && !reached ? 'scale(.92)' : ''
           el.style.visibility = reached ? 'visible' : 'hidden'
           el.classList.toggle('above', above && !reduced)

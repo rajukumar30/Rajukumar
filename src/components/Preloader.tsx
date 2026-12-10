@@ -1,6 +1,7 @@
 'use client'
 
 import { useLayoutEffect, useRef, useState } from 'react'
+import BrandParts from './BrandParts'
 
 const HERO_START = 2050
 const INTRO_END = 2950
@@ -11,7 +12,6 @@ export default function Preloader({ brand }: { brand: string }) {
   const root = useRef<HTMLDivElement>(null)
   const mark = useRef<HTMLDivElement>(null)
   const dot = useRef<HTMLSpanElement>(null)
-  const word = brand.replace(/\.$/, '')
 
   useLayoutEffect(() => {
     if (gone) return
@@ -149,9 +149,7 @@ export default function Preloader({ brand }: { brand: string }) {
       `}</style>
       <div className="signature-black">
         <div className="signature-mark" ref={mark}>
-          <span className="signature-by">{word.slice(0, 2)}</span>
-          <span className="signature-name">{word.slice(2)}</span>
-          <span className="signature-dot" ref={dot}><b /></span>
+          <BrandParts brand={brand} variant="signature" dotRef={dot} />
         </div>
       </div>
       <div className="signature-wipe" />

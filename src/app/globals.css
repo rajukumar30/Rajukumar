@@ -933,3 +933,52 @@ html.lanyard-drag-active body{-webkit-user-select:none;user-select:none}
   .hero .hc { padding-top:calc(var(--nav-height) + 24px); padding-bottom:104px; }
   .hero h1 { font-size:clamp(38px,5.2vw,54px); }
 }
+
+/* Shared byraju wordmark: the preloader is the canonical geometry.
+   Only size and the footer's interactive brightness vary by placement. */
+.signature-pre .signature-mark,.end-wordmark,.id2 .card-brand {
+  font-family:'Outfit',sans-serif;
+  font-weight:800;
+  letter-spacing:-.075em;
+  line-height:1.2;
+  display:flex;
+  align-items:baseline;
+  justify-content:center;
+  white-space:nowrap;
+}
+.brand-dot {
+  display:inline-block;
+  width:.115em;
+  height:.115em;
+  margin-left:.055em;
+  flex:none;
+  border-radius:50%;
+}
+.end-wordmark {
+  appearance:none;
+  -webkit-appearance:none;
+  background:transparent;
+  -webkit-tap-highlight-color:transparent;
+  touch-action:manipulation;
+  font-weight:800;
+}
+.end-wordmark:active { background:transparent; }
+.end-wordmark:focus-visible { outline:2px solid var(--red); outline-offset:5px; border-radius:6px; }
+.end-wordmark * { -webkit-tap-highlight-color:transparent; }
+.end-wordmark .brand-outline,.id2 .brand-outline {
+  color:transparent;
+  -webkit-text-stroke:clamp(1px,.012em,2.5px) currentColor;
+}
+.end-wordmark .brand-outline { -webkit-text-stroke-color:#888; }
+.end-wordmark-filled .brand-outline,.end-wordmark:focus-visible .brand-outline { -webkit-text-stroke-color:var(--ink); }
+@media(hover:hover){.end-wordmark:hover .brand-outline{-webkit-text-stroke-color:var(--ink)}}
+.id2 .brand-outline { -webkit-text-stroke-color:#fff; }
+.end-wordmark .brand-dot,.id2 .brand-dot { background:var(--red); }
+.end-wordmark .brand-dot { opacity:.85;transition:opacity .35s ease; }
+.end-wordmark-filled .brand-dot,.end-wordmark:focus-visible .brand-dot { opacity:1; }
+@media(hover:hover){.end-wordmark:hover .brand-dot{opacity:1}}
+/* The pin is part of the reveal, not a second delayed animation. */
+@media(max-width:1023px){
+  .proc .step::after { transition:transform .25s ease-out; }
+  .proc .step.rv { transition:opacity .35s ease,transform .6s cubic-bezier(.2,.8,.2,1); }
+}

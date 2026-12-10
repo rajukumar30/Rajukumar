@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import type { SiteContent } from '@/types'
+import BrandParts from './BrandParts'
 
 /**
  * The hanging ID card. Falls into place on first approach, swings like a pendulum and can be
@@ -598,7 +599,7 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
             <i className="slot" />
             <i className="holo" />
             <b className="role card-brand" aria-label={card.role}>
-              <span aria-hidden="true">{card.role.slice(0, 2)}</span><span className="card-brand-name" aria-hidden="true">{card.role.slice(2).replace(/\.$/, '')}</span><i className="card-brand-dot" aria-hidden="true" />
+              <BrandParts brand={card.role} variant="card" />
             </b>
             <div className="pf" role="img" aria-label={card.name} />
             <h3>{card.name}</h3>
