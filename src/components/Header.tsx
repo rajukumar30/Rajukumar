@@ -13,8 +13,8 @@ interface Props {
 
 /**
  * Fixed header + full-screen menu. The menu circle grows out of the red dot
- * next to the logo and shrinks back into it. A black copy of the logo and the X
- * lives inside the menu so the circle itself reveals them (no colour fades).
+ * next to the logo and shrinks back into it. A single header stays above the
+ * clipped menu, with coordinated colour and icon transitions.
  */
 export default function Header({ brand, menu, cta, homeHref = "#top" }: Props) {
   const [open, setOpen] = useState(false)
@@ -22,7 +22,6 @@ export default function Header({ brand, menu, cta, homeHref = "#top" }: Props) {
   const dot = useRef<HTMLElement>(null)
   const menuLayer = useRef<HTMLElement>(null)
   const burger = useRef<HTMLButtonElement>(null)
-  const closeButton = useRef<HTMLButtonElement>(null)
 
   /** Publishes the dot position + the radius needed to cover the screen as CSS variables. */
   const measureOrigin = useCallback(() => {
@@ -36,6 +35,8 @@ export default function Header({ brand, menu, cta, homeHref = "#top" }: Props) {
     // Keep the existing global origin for the preloader fallback, but
     // calculate the menu clip in its own fixed layer's coordinates.
     const style = document.documentElement.style
+    const headerHeight = el.closest('header')?.getBoundingClientRect().height
+    if (headerHeight) style.setProperty('--site-header-height', `${headerHeight}px`)
     style.setProperty('--ox', `${x}px`)
     style.setProperty('--oy', `${y}px`)
     const W = bounds.width || window.innerWidth
@@ -73,6 +74,8 @@ export default function Header({ brand, menu, cta, homeHref = "#top" }: Props) {
     window.visualViewport?.addEventListener('resize', measureOrigin)
     const observer = new ResizeObserver(measureOrigin)
     if (dot.current?.parentElement) observer.observe(dot.current.parentElement)
+    const header = dot.current?.closest('header')
+    if (header) observer.observe(header)
     if (menuLayer.current) observer.observe(menuLayer.current)
     window.addEventListener('scroll', onScroll, { passive: true })
     window.addEventListener('keydown', onKey)
@@ -107,7 +110,7 @@ export default function Header({ brand, menu, cta, homeHref = "#top" }: Props) {
       if (e.target === layer && e.propertyName === 'clip-path') release()
     }
     layer?.addEventListener('transitionend', onEnd)
-    const timer = window.setTimeout(release, 790)
+    const timer = window.setTimeout(release, 880)
     return () => {
       window.clearTimeout(timer)
       layer?.removeEventListener('transitionend', onEnd)
@@ -125,13 +128,10 @@ export default function Header({ brand, menu, cta, homeHref = "#top" }: Props) {
     measureOrigin()
     setOpen((o) => !o)
   }
-  useEffect(() => {
-    if (open) closeButton.current?.focus({ preventScroll: true })
-  }, [open])
-
   return (
     <>
-      <header className={scrolled ? 'sc' : undefined}>
+      <div className={`site-header-backdrop${scrolled ? ' sc' : ''}`} aria-hidden="true" />
+      <header className={`site-header${scrolled ? ' sc' : ''}${open ? ' menu-active' : ''}`}>
         <a href={homeHref} className="logo" onClick={close}>
           {brand}
           <i ref={dot} />
@@ -140,23 +140,14 @@ export default function Header({ brand, menu, cta, homeHref = "#top" }: Props) {
           {menu.map(item => <a key={item.href} href={item.href}>{item.label}</a>)}
         </nav>
         <a className="desktop-hire" href="#contact">{cta}</a>
-        <button ref={burger} className="burger" type="button" aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} onClick={toggle}>
+        <button ref={burger} className="burger" type="button" aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} aria-controls="mobile-menu" onClick={toggle}>
           <span />
           <span />
           <span />
         </button>
       </header>
 
-      <nav ref={menuLayer} className={`menu${open ? ' is-open' : ''}`} aria-label="Main menu" aria-hidden={!open} inert={!open}>
-        <div className="nh">
-          <a className="logo" href={homeHref} onClick={close}>
-            {brand}
-          </a>
-          <button ref={closeButton} className="xb" type="button" aria-label="Close menu" onClick={close}>
-            <span />
-            <span />
-          </button>
-        </div>
+      <nav id="mobile-menu" ref={menuLayer} className={`menu${open ? ' is-open' : ''}`} aria-label="Main menu" aria-hidden={!open} inert={!open}>
         {menu.map((item, i) => (
           <a key={item.href} className="l" style={cssVars({ '--k': i })} href={item.href} onClick={close}>
             {item.label}
