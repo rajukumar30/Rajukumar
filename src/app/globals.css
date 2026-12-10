@@ -288,19 +288,19 @@ nav.menu a.l{font-weight:800;font-size:clamp(40px,10.5vw,72px);line-height:1.22;
 nav.menu{
   visibility:hidden;
   clip-path:circle(var(--menu-dot-radius,4px) at var(--menu-x,var(--ox)) var(--menu-y,var(--oy)));
-  transition:clip-path .46s cubic-bezier(.4,.1,.6,.9),visibility 0s .46s;
+  transition:clip-path .50s cubic-bezier(.35,.15,.65,.85),visibility 0s .50s;
   pointer-events:none;
   isolation:isolate;
 }
 nav.menu.is-open{
   visibility:visible;
   clip-path:circle(var(--menu-cover-radius,var(--r)) at var(--menu-x,var(--ox)) var(--menu-y,var(--oy)));
-  transition:clip-path .50s cubic-bezier(.25,.35,.45,1),visibility 0s;
+  transition:clip-path .55s cubic-bezier(.35,.15,.65,.85),visibility 0s;
   pointer-events:auto;
 }
 /* On close, the circle itself hides content. Reset its entrance pose
    only once the menu is fully clipped, not before the contraction. */
-nav.menu a.l,nav.menu .hm{opacity:0;transform:none;transition:opacity 0s .46s}
+nav.menu a.l,nav.menu .hm{opacity:0;transform:none;transition:opacity 0s .50s}
 nav.menu.is-open a.l,nav.menu.is-open .hm{opacity:1;transition:opacity .15s ease calc(var(--k)*.012s)}
 body.open{overflow:hidden}
 nav.menu{background-color:var(--red);background-image:radial-gradient(rgba(0,0,0,.11) 1.3px,transparent 1.7px);background-size:22px 22px}
@@ -1006,8 +1006,27 @@ html.lanyard-drag-active body{-webkit-user-select:none;user-select:none}
 /* Mobile menu-only adjustments; never target the signature preloader or
    the normal header while the menu is closed. */
 @media(max-width:1023px){
-  nav.menu .nh{opacity:0;pointer-events:none;transition:opacity .07s ease}
-  nav.menu.is-open .nh{opacity:1;transition:opacity .09s ease .10s}
+  /* The black wordmark is always present in the clipped menu, including
+     during close. Match the white anchor's layout exactly, including the
+     invisible dot's width. Only the red circle decides what is visible. */
+  nav.menu .nh{
+    position:absolute;inset:0 0 auto;display:block;padding:0;
+    height:var(--menu-header-height,var(--nav-height));min-height:0;
+    opacity:1;pointer-events:none;transition:none;
+  }
+  nav.menu .nh .logo{
+    position:absolute;left:var(--menu-logo-left,22px);top:var(--menu-logo-top,20px);
+    width:var(--menu-logo-width,auto);height:var(--menu-logo-height,auto);
+    white-space:nowrap;color:#000;opacity:1;transition:none;
+    line-height:inherit;
+  }
+  nav.menu .nh .logo i{visibility:hidden}
+  nav.menu .nh .xb{
+    position:absolute;left:var(--menu-button-left,calc(100% - 52px));
+    top:var(--menu-button-top,26px);
+    width:var(--menu-button-width,30px);height:var(--menu-button-height,20px);
+    opacity:1;transition:none;
+  }
   nav.menu.is-visible{will-change:clip-path}
   nav.menu .xb,header .burger,nav.menu .nh .logo{
     -webkit-tap-highlight-color:transparent;touch-action:manipulation;

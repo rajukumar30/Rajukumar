@@ -46,6 +46,25 @@ export default function Header({ brand, menu, cta, homeHref = "#top" }: Props) {
     layer.style.setProperty('--menu-y', `${ly}px`)
     layer.style.setProperty('--menu-dot-radius', `${Math.min(r.width, r.height) / 2}px`)
     layer.style.setProperty('--menu-cover-radius', `${radius}px`)
+    // Position the black logo and close icon using the actual white header
+    // geometry. The single parent clip-path reveals the identical lettering
+    // pixel by pixel; no colour or opacity timing is required.
+    const logoBounds = el.parentElement?.getBoundingClientRect()
+    const buttonBounds = burger.current?.getBoundingClientRect()
+    const headerBounds = el.closest('header')?.getBoundingClientRect()
+    if (logoBounds) {
+      layer.style.setProperty('--menu-logo-left', `${logoBounds.left - bounds.left}px`)
+      layer.style.setProperty('--menu-logo-top', `${logoBounds.top - bounds.top}px`)
+      layer.style.setProperty('--menu-logo-width', `${logoBounds.width}px`)
+      layer.style.setProperty('--menu-logo-height', `${logoBounds.height}px`)
+    }
+    if (buttonBounds) {
+      layer.style.setProperty('--menu-button-left', `${buttonBounds.left - bounds.left}px`)
+      layer.style.setProperty('--menu-button-top', `${buttonBounds.top - bounds.top}px`)
+      layer.style.setProperty('--menu-button-width', `${buttonBounds.width}px`)
+      layer.style.setProperty('--menu-button-height', `${buttonBounds.height}px`)
+    }
+    if (headerBounds) layer.style.setProperty('--menu-header-height', `${headerBounds.height}px`)
   }, [])
 
   useEffect(() => {
@@ -72,6 +91,9 @@ export default function Header({ brand, menu, cta, homeHref = "#top" }: Props) {
     window.visualViewport?.addEventListener('resize', measureOrigin)
     const observer = new ResizeObserver(measureOrigin)
     if (dot.current?.parentElement) observer.observe(dot.current.parentElement)
+    const originalHeader = dot.current?.closest('header')
+    if (originalHeader) observer.observe(originalHeader)
+    if (burger.current) observer.observe(burger.current)
     if (menuLayer.current) observer.observe(menuLayer.current)
     window.addEventListener('scroll', onScroll, { passive: true })
     window.addEventListener('keydown', onKey)
@@ -127,7 +149,7 @@ export default function Header({ brand, menu, cta, homeHref = "#top" }: Props) {
       if (event.target === layer && event.propertyName === 'clip-path') release()
     }
     layer?.addEventListener('transitionend', onEnd)
-    const timer = window.setTimeout(release, 520)
+    const timer = window.setTimeout(release, 560)
     return () => {
       window.clearTimeout(timer)
       layer?.removeEventListener('transitionend', onEnd)
@@ -180,6 +202,7 @@ export default function Header({ brand, menu, cta, homeHref = "#top" }: Props) {
         <div className="nh">
           <a className="logo" href={homeHref} onClick={(event) => navigate(event, homeHref)}>
             {brand}
+            <i aria-hidden="true" />
           </a>
           <button ref={closeButton} className="xb" type="button" aria-label="Close menu" onClick={close}>
             <span />
