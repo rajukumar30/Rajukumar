@@ -857,3 +857,36 @@ html.lanyard-drag-active body{-webkit-user-select:none;user-select:none}
 .id2 .card-brand{margin:5px 0 12px}
 .id2 h3{margin:12px 0 4px}
 .id2 .strip{margin-top:12px;padding:7px 12px}
+
+/* About: keep the intrinsic width of text, counters and the badge from
+   forcing grid columns outside the viewport at tablet breakpoints. */
+.about .grid > * { min-width:0; }
+.about .grid > .rv { max-width:100%; overflow-wrap:anywhere; }
+.about .stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.about .stat { min-width:0; }
+.about .stat b { font-size:clamp(18px,2.5vw,24px); overflow-wrap:anywhere; }
+.about .stat span { overflow-wrap:anywhere; }
+.about .ti { grid-template-columns:repeat(6,minmax(0,1fr)); }
+.about .ti figure { min-width:0; }
+.about .ti figcaption { overflow-wrap:anywhere; }
+@media (min-width:600px) and (max-width:1023px) and (orientation:portrait),
+       (min-width:1024px) and (max-width:1199px) and (orientation:portrait) {
+  .about { padding-top:90px; padding-bottom:80px; }
+  .about .grid { grid-template-columns:minmax(0,1fr); gap:44px; max-width:760px; padding-inline:clamp(24px,5vw,48px); }
+  .about .lan { margin-top:-90px; }
+  .about .lanyard-attachment { --strap-px:150; }
+  .about .id2 { width:min(280px,72vw); }
+  .about h2 { font-size:clamp(54px,8vw,84px); }
+  .about .grid > .rv { width:100%; max-width:620px; margin-inline:auto; }
+  .about .stats { max-width:none; }
+}
+@media (min-width:820px) and (max-width:1023px) and (orientation:landscape) {
+  .about .grid { grid-template-columns:minmax(0,260px) minmax(0,1fr); gap:clamp(28px,4vw,44px); padding-inline:clamp(24px,4vw,36px); }
+  .about .id2 { width:244px; }
+  .about h2 { font-size:clamp(52px,7vw,72px); }
+  .about .stat { padding:14px; }
+}
+@media (min-width:1024px) and (max-width:1199px) and (orientation:landscape) {
+  .about .grid { grid-template-columns:minmax(0,300px) minmax(0,1fr); gap:clamp(36px,5vw,60px); }
+  .about h2 { font-size:clamp(62px,7vw,84px); }
+}
