@@ -24,7 +24,6 @@ export default function Header({ brand, menu, cta, homeHref = "#top" }: Props) {
   const burger = useRef<HTMLButtonElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
   const pendingHref = useRef<string | null>(null)
-  const [headerCovered, setHeaderCovered] = useState(false)
   const [visible, setVisible] = useState(false)
 
   /** Publishes the dot position + the radius needed to cover the screen as CSS variables. */
@@ -63,7 +62,6 @@ export default function Header({ brand, menu, cta, homeHref = "#top" }: Props) {
       if (desktop.matches) {
         setOpen(false)
         setVisible(false)
-        setHeaderCovered(false)
         pendingHref.current = null
         document.body.classList.remove('open')
       }
@@ -89,8 +87,7 @@ export default function Header({ brand, menu, cta, homeHref = "#top" }: Props) {
   }, [measureOrigin])
 
   // Keep the original preloader/header arrangement. The menu alone owns
-  // this transition state and scroll lock. Header copy appears only after
-  // the circle has covered it, preventing split-colour lettering.
+  // its transition state and scroll lock; CSS handles the visual choreography.
   useLayoutEffect(() => {
     const layer = menuLayer.current
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -99,11 +96,8 @@ export default function Header({ brand, menu, cta, homeHref = "#top" }: Props) {
       document.body.classList.add('open')
       measureOrigin()
       setVisible(true)
-      setHeaderCovered(reduced)
-      const timer = window.setTimeout(() => setHeaderCovered(true), reduced ? 0 : 720)
-      return () => window.clearTimeout(timer)
+      return
     }
-    setHeaderCovered(false)
     if (!document.body.classList.contains('open')) {
       setVisible(false)
       return
@@ -133,7 +127,7 @@ export default function Header({ brand, menu, cta, homeHref = "#top" }: Props) {
       if (event.target === layer && event.propertyName === 'clip-path') release()
     }
     layer?.addEventListener('transitionend', onEnd)
-    const timer = window.setTimeout(release, 930)
+    const timer = window.setTimeout(release, 440)
     return () => {
       window.clearTimeout(timer)
       layer?.removeEventListener('transitionend', onEnd)
@@ -159,8 +153,10 @@ export default function Header({ brand, menu, cta, homeHref = "#top" }: Props) {
     close()
   }
   useEffect(() => {
-    if (open && headerCovered) closeButton.current?.focus({ preventScroll: true })
-  }, [open, headerCovered])
+    if (open && document.activeElement === burger.current) {
+      closeButton.current?.focus({ preventScroll: true })
+    }
+  }, [open])
 
   return (
     <>
@@ -173,14 +169,14 @@ export default function Header({ brand, menu, cta, homeHref = "#top" }: Props) {
           {menu.map(item => <a key={item.href} href={item.href}>{item.label}</a>)}
         </nav>
         <a className="desktop-hire" href="#contact">{cta}</a>
-        <button ref={burger} className="burger" type="button" aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} onClick={toggle}>
+        <button ref={burger} className="burger" type="button" aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} aria-controls="mobile-menu" onClick={toggle}>
           <span />
           <span />
           <span />
         </button>
       </header>
 
-      <nav ref={menuLayer} className={`menu${open ? ' is-open' : ''}${visible ? ' is-visible' : ''}${headerCovered ? ' header-covered' : ''}`} aria-label="Main menu" aria-hidden={!open} inert={!open}>
+      <nav id="mobile-menu" ref={menuLayer} className={`menu${open ? ' is-open' : ''}${visible ? ' is-visible' : ''}`} aria-label="Main menu" aria-hidden={!open} inert={!open}>
         <div className="nh">
           <a className="logo" href={homeHref} onClick={(event) => navigate(event, homeHref)}>
             {brand}
