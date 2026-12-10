@@ -30,7 +30,7 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
     let cardAngle = 0, cardVel = 0
     let releaseEnergy = 0, longReturn = false
     let dragging = false, running = false, attached = false, arrivalSwing = false
-    let raf = 0, introRaf = 0, lastFrame = 0, lastMove = 0
+    let raf = 0, introRaf = 0, resizeRaf = 0, lastFrame = 0, lastMove = 0
     let pointerId: number | null = null
     let startX = 0, startY = 0, startAnchorY = 0
     let gripX = 0, gripY = 0, restRadius = 150
@@ -291,11 +291,10 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
     }
     const move = (e: PointerEvent) => {
       if (!dragging || e.pointerId !== pointerId) return
+      // The existing animation frame consumes the latest pointer position.
+      // Avoid a second layout/read/write pass for each high-frequency event.
       pointerX = e.clientX
       pointerY = e.clientY
-      refreshAnchor()
-      followPointer(performance.now())
-      render()
     }
     const release = (cancelled: boolean) => {
       if (!dragging) return
@@ -320,7 +319,14 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
       } else start()
     }
     const up = (e: PointerEvent) => {
-      if (e.pointerId === pointerId) release(e.type !== 'pointerup')
+      if (e.pointerId !== pointerId) return
+      if (e.type === 'pointerup') {
+        pointerX = e.clientX
+        pointerY = e.clientY
+        refreshAnchor()
+        followPointer(performance.now())
+      }
+      release(e.type !== 'pointerup')
     }
     const cancelDrag = () => { stopCamera(); release(true) }
     const onKey = (e: KeyboardEvent) => {
@@ -487,8 +493,69 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
     )
     io.observe(landing.current!)
 
+    // The resting SVG does not have a running animation frame. Its pixel
+    // coordinates must be recalculated when responsive CSS changes the
+    // strap from 150px to 200px, card width, or the column layout.
+    const geometryKey = () => [
+      document.documentElement.clientWidth, strap.clientWidth, wire.offsetHeight,
+      ring.offsetTop, ring.offsetHeight, unit.offsetTop, cardEl.offsetWidth,
+    ].join(':')
+    let geometry = geometryKey()
+    const syncGeometry = () => {
+      resizeRaf = 0
+      const next = geometryKey()
+      const changed = next !== geometry
+      geometry = next
+      refreshAnchor()
+      wireLength = Math.max(1, wire.offsetHeight)
+      restRadius = Math.max(1, unit.offsetTop)
+      maxPull = Math.max(96, document.documentElement.scrollHeight - anchorPageY + window.innerWidth)
+      if (!attached) return // The entrance already reads live dimensions.
+      if (changed && (dragging || flight)) {
+        // An orientation/layout change invalidates pointer coordinates and
+        // the cloned overlay's dimensions. End that gesture safely rather
+        // than leaving a detached or off-screen duplicate. The next drag
+        // uses the new viewport, with full-document reach as before.
+        stopCamera()
+        const id = pointerId
+        dragging = false
+        pointerId = null
+        if (id !== null && unit.hasPointerCapture(id)) unit.releasePointerCapture(id)
+        document.documentElement.classList.remove('lanyard-drag-active')
+        cancelAnimationFrame(raf)
+        raf = 0
+        running = false
+        longReturn = false
+        releaseEnergy = 0
+        angle = vel = pull = pullVel = cardAngle = cardVel = 0
+        endFlight()
+      }
+      if (flight) {
+        flight.style.height = document.documentElement.scrollHeight + 'px'
+        flight.style.setProperty('--strap-px', String(wireLength))
+      }
+      render()
+    }
+    const queueGeometry = () => {
+      if (!resizeRaf) resizeRaf = requestAnimationFrame(syncGeometry)
+    }
+    const geometryObserver = new ResizeObserver(queueGeometry)
+    for (const el of [strap, wire, ring, unit, pivot]) geometryObserver.observe(el)
+    const section = strap.closest('.about')
+    if (section) geometryObserver.observe(section)
+    window.addEventListener('resize', queueGeometry)
+    window.addEventListener('orientationchange', queueGeometry)
+    window.visualViewport?.addEventListener('resize', queueGeometry)
+    document.fonts?.addEventListener('loadingdone', queueGeometry)
+
     return () => {
       io.disconnect()
+      geometryObserver.disconnect()
+      window.removeEventListener('resize', queueGeometry)
+      window.removeEventListener('orientationchange', queueGeometry)
+      window.visualViewport?.removeEventListener('resize', queueGeometry)
+      document.fonts?.removeEventListener('loadingdone', queueGeometry)
+      cancelAnimationFrame(resizeRaf)
       cancelAnimationFrame(introRaf)
       strap.style.removeProperty('--intro-x')
       strap.style.removeProperty('--intro-y')
