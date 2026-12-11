@@ -164,7 +164,7 @@ export default function Header({ brand, menu, cta, homeHref = "#top" }: Props) {
       if (event.target === layer && event.propertyName === 'clip-path') release()
     }
     layer?.addEventListener('transitionend', onEnd)
-    const timer = window.setTimeout(release, 560)
+    const timer = window.setTimeout(release, 510)
     return () => {
       window.clearTimeout(timer)
       layer?.removeEventListener('transitionend', onEnd)
@@ -203,7 +203,7 @@ export default function Header({ brand, menu, cta, homeHref = "#top" }: Props) {
       if (event.target === layer && event.propertyName === 'clip-path') focusClose()
     }
     layer?.addEventListener('transitionend', onEnd)
-    const timer = window.setTimeout(focusClose, 540)
+    const timer = window.setTimeout(focusClose, 490)
     return () => {
       window.clearTimeout(timer)
       layer?.removeEventListener('transitionend', onEnd)

@@ -288,14 +288,14 @@ nav.menu a.l{font-weight:800;font-size:clamp(40px,10.5vw,72px);line-height:1.22;
 nav.menu{
   visibility:hidden;
   clip-path:circle(var(--menu-dot-radius,4px) at var(--menu-x,var(--ox)) var(--menu-y,var(--oy)));
-  transition:clip-path .50s cubic-bezier(.35,.15,.65,.85),visibility 0s .50s;
+  transition:clip-path .45s cubic-bezier(.35,.15,.65,.85),visibility 0s .45s;
   pointer-events:none;
   isolation:isolate;
 }
 nav.menu.is-open{
   visibility:visible;
   clip-path:circle(var(--menu-cover-radius,var(--r)) at var(--menu-x,var(--ox)) var(--menu-y,var(--oy)));
-  transition:clip-path .49s cubic-bezier(.35,.15,.65,.85),visibility 0s;
+  transition:clip-path .44s cubic-bezier(.35,.15,.65,.85),visibility 0s;
   pointer-events:auto;
 }
 /* The same clip reveals and conceals all menu content. */
