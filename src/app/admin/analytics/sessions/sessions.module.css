@@ -38,3 +38,15 @@
 .activityDetails>div{border:1px solid #8884;border-radius:9px;padding:11px;min-width:0}
 .activityDetails dt{font-size:12px;opacity:.75}
 .activityDetails dd{margin:5px 0 0;font-size:14px;font-weight:600;overflow-wrap:anywhere}
+
+.emailHistory{margin:14px 0 18px;padding:14px 0;border-block:1px solid #303030}
+.emailReports{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.emailReport{background:#181818;border:1px solid #2e2e2e;border-radius:8px;padding:10px;min-width:0}
+.emailReportTop{display:flex;justify-content:space-between;align-items:baseline;gap:6px;flex-wrap:wrap}
+.emailReportTop strong{font-size:12px}
+.emailStatus{font-size:10px;font-weight:650;color:#ddd;background:#292929;border:1px solid #3f3f3f;border-radius:5px;padding:3px 7px}
+.emailStatus[data-status="accepted"]{color:#a3e4b9;background:#14291c;border-color:#31503a}
+.emailStatus[data-status="rejected"],.emailStatus[data-status="failed"]{color:#ffb1a9;background:#361b18;border-color:#6e3730}
+.emailStatus[data-status="unconfirmed"],.emailStatus[data-status="quota_skipped"]{color:#f4d09c;background:#31251a;border-color:#59432a}
+.emailReport p{margin:6px 0;color:#e3e3e3;font-size:12px;overflow-wrap:anywhere}
+.emailReportTime{font-size:11px;color:#aaa;font-variant-numeric:tabular-nums}

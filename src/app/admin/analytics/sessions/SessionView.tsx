@@ -1,3 +1,4 @@
+import {emailReportStatusLabel} from '@/lib/analytics-email-report'
 import {visitReference} from '@/lib/analytics-visit-reference'
 import type { VisitorSession } from '@/lib/analytics-session-db'
 import type { SessionFilter } from '@/lib/analytics-session'
@@ -49,6 +50,16 @@ function VisitorCard({item,expanded}:{item:VisitorSession;expanded:boolean}){
     </summary>
     <div className={s.details}>
       <h3>Location estimate</h3><dl className={s.activityDetails}><div><dt>City</dt><dd>{item.city??'Not available'}</dd></div><div><dt>State / region</dt><dd>{item.location?.region??'Not available'}</dd></div><div><dt>Country</dt><dd>{countryName(item.country)}</dd></div><div><dt>Source agreement</dt><dd>{locationStatusLabel(item.location?.status)}</dd></div></dl>
+      <section className={s.emailHistory} aria-label="Email report history">
+        <div className={s.detailHeader}><h3>Email report history</h3><span>{item.emailReportCount} recorded · IST</span></div>
+        <p className={s.started}>Provider acceptance does not confirm inbox delivery. Reports before this history feature are not backfilled.</p>
+        {item.emailReports.length===0?<p className={s.empty}>No email reports recorded for this visit yet.</p>:<ul className={s.emailReports}>{item.emailReports.map(report=><li key={report.key} className={s.emailReport}>
+          <div className={s.emailReportTop}><strong>{report.kind==='final'?'Final summary':report.checkpoint*10+'-min update'}</strong><span className={s.emailStatus} data-status={report.status}>{emailReportStatusLabel(report.status)}</span></div>
+          {report.subject&&<p>{report.subject}</p>}
+          <span className={s.emailReportTime}>Recorded {dateFormat.format(new Date(report.createdAt))} · {timeFormat.format(new Date(report.createdAt))}{report.completedAt&&<> · Outcome {dateFormat.format(new Date(report.completedAt))} {timeFormat.format(new Date(report.completedAt))}</>}{report.httpStatus?' · HTTP '+report.httpStatus:''}</span>
+        </li>)}</ul>}
+        {item.emailReportCount>item.emailReports.length&&<p className={s.empty}>Showing the latest {item.emailReports.length} reports.</p>}
+      </section>
       <div className={s.detailHeader}><h3>Activity timeline</h3><span>IST</span></div>
       <p className={s.started}>Started {dateFormat.format(new Date(item.started))} · {timeFormat.format(new Date(item.started))}</p>
       {activityRows.length>0&&<><h3>Engagement details</h3><dl className={s.activityDetails}>{activityRows.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></>}

@@ -4,6 +4,7 @@ import { type TrackEvent, type PublicPage, type Action, type Source, type approx
 import { analyticsSender, visitEmail } from './analytics-visit-email'
 import type { LocationEstimate } from './analytics-location-model'
 import type { RecordedActivity } from './analytics-activity'
+import { reportKey,providerReportStatus,type EmailReportStatus } from './analytics-email-report'
 import { summaryDecision } from './analytics-session-email-timing'
 
 export const VISIT_ALERT_LIMIT=80
@@ -79,6 +80,7 @@ export async function processSessionEmail(id:string):Promise<number|null>{
  if(decision.kind==='wait')return decision.nextMs
  const final=decision.kind==='final'
  const observed=new Date(decision.observed).toISOString()
+ const key=reportKey(final,decision.checkpoint,decision.observed)
  // Compare the exact last-observed values so a simultaneous new page/action prevents a stale final report.
  // The claim and quota reservation are atomic; provider failures do not repeat the same checkpoint.
  const reservation=await sql`
@@ -92,17 +94,26 @@ export async function processSessionEmail(id:string):Promise<number|null>{
    AND s.activity_count=${Number(v.activity_count)}
    AND m.leave_at IS NOT DISTINCT FROM ${v.leave_at?new Date(v.leave_at).toISOString():null}::timestamptz
    AND (CASE WHEN ${final} THEN m.final_seen IS NULL OR m.final_seen<${observed}::timestamptz ELSE m.last_checkpoint<${decision.checkpoint}::int END)
+   AND NOT EXISTS(SELECT 1 FROM portfolio_analytics.session_email_reports r WHERE r.session_id=m.session_id AND r.report_key=${key})
    RETURNING m.session_id
   ), quota AS (
    INSERT INTO portfolio_analytics.visit_alert_quota(day,attempted)
    SELECT (now() AT TIME ZONE 'UTC')::date,1 FROM claim
    ON CONFLICT(day) DO UPDATE SET attempted=visit_alert_quota.attempted+1 WHERE visit_alert_quota.attempted<${final?VISIT_ALERT_LIMIT:60} RETURNING day
+  ), recorded AS (
+   INSERT INTO portfolio_analytics.session_email_reports(session_id,report_key,kind,checkpoint,observed_at,quota_day,status,completed_at)
+   SELECT session_id,${key},${final?'final':'checkpoint'},${decision.checkpoint},${observed}::timestamptz,
+    (SELECT day FROM quota),CASE WHEN EXISTS(SELECT 1 FROM quota) THEN 'pending' ELSE 'quota_skipped' END,
+    CASE WHEN EXISTS(SELECT 1 FROM quota) THEN NULL ELSE now() END
+   FROM claim RETURNING session_id
   )
-  SELECT (SELECT count(*) FROM claim) AS claimed,(SELECT day::text FROM quota) AS day
+  SELECT (SELECT count(*) FROM recorded) AS claimed,(SELECT day::text FROM quota) AS day
  `
  if(!Number(reservation[0]?.claimed))return 15_000
  if(!reservation[0]?.day)return final?null:decision.nextMs
- let sent=false
+ let status:EmailReportStatus='failed'
+ let subject:string|null=null,httpStatus:number|null=null
+ let contactedProvider=false
  try{
   const events=(typeof v.events==='string'?JSON.parse(v.events):v.events) as {time:string;kind:'view'|'action';page:PublicPage;action:Action|null}[]
   const entry=events.find(e=>e.kind==='view')?.page??'/'
@@ -112,10 +123,21 @@ export async function processSessionEmail(id:string):Promise<number|null>{
    device:String(v.device),browser:String(v.browser),os:String(v.os),page:entry,source:v.source as Source,todaySessions:Number(v.today_sessions),
    summary:{final,checkpoint:decision.checkpoint,lastActivity:observed,visibleSeconds:Number(v.visible_seconds),events,activity:(typeof v.activity==='string'?JSON.parse(v.activity):v.activity) as RecordedActivity[],activityCapped:Number(v.activity_count)>=477}
   },id)
-  const key=final?'final-'+decision.observed:'update-'+decision.checkpoint
+  subject=message.subject
+  contactedProvider=true
   const result=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':'portfolio-summary-'+id+'-'+key},body:JSON.stringify({from:analyticsSender(process.env.ANALYTICS_RESET_FROM!),to:[process.env.ANALYTICS_OWNER_EMAIL],...message}),cache:'no-store',signal:AbortSignal.timeout(10000)})
-  sent=result.ok
- }catch{}
- await sql`UPDATE portfolio_analytics.visit_alert_quota SET sent=sent+${sent?1:0},failed=failed+${sent?0:1} WHERE day=${String(reservation[0].day)}::date`
+  httpStatus=result.status
+  status=providerReportStatus(result.status)
+ }catch{if(contactedProvider)status='unconfirmed'}
+ // One completion can increment the existing daily counters. A lost response
+ // leaves an honest pending audit record; do not resend it and risk duplicates.
+ await sql`
+  WITH completed AS (
+   UPDATE portfolio_analytics.session_email_reports SET status=${status},subject=${subject},http_status=${httpStatus},completed_at=now()
+   WHERE session_id=${id}::uuid AND report_key=${key} AND status='pending' RETURNING quota_day
+  )
+  UPDATE portfolio_analytics.visit_alert_quota q SET sent=sent+${status==='accepted'?1:0},failed=failed+${status==='accepted'?0:1}
+  FROM completed c WHERE q.day=c.quota_day
+ `
  return final?null:decision.nextMs
 }

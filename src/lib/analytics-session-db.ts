@@ -1,6 +1,7 @@
 import { neon } from '@neondatabase/serverless'
 import { deviceCategories, type TrackEvent, type Action, type PublicPage } from './analytics-model'
 import type { LocationEstimate } from './analytics-location-model'
+import type { EmailReport } from './analytics-email-report'
 import type { RecordedActivity } from './analytics-activity'
 import {getActivity} from './analytics-activity-db'
 import type { SessionFilter } from './analytics-session'
@@ -56,7 +57,7 @@ export async function recordSession(id:string,event:TrackEvent,headers:Headers,r
   try{await pruneExpiredSessions(sql)}catch{}
 }
 export type SessionEvent={id:string;time:string;kind:'view'|'action';page:PublicPage;action:Action|null}
-export type VisitorSession={id:string;started:string;lastSeen:string;country:string;city:string|null;device:string;seconds:number;events:SessionEvent[];eventCount:number;activity:RecordedActivity[];activityCount:number;location:LocationEstimate|null}
+export type VisitorSession={id:string;started:string;lastSeen:string;country:string;city:string|null;device:string;seconds:number;events:SessionEvent[];eventCount:number;activity:RecordedActivity[];activityCount:number;location:LocationEstimate|null;emailReports:EmailReport[];emailReportCount:number}
 export async function getSessions(hours:number,filter:SessionFilter,page:number){
   const sql=database()
   try{await pruneExpiredSessions(sql)}catch{}
@@ -65,7 +66,13 @@ export async function getSessions(hours:number,filter:SessionFilter,page:number)
       COALESCE((
         SELECT jsonb_agg(jsonb_build_object('id',e.event_id,'time',e.occurred_at,'kind',e.kind,'page',e.page,'action',e.action) ORDER BY e.occurred_at,e.event_id)
         FROM portfolio_analytics.session_events e WHERE e.session_id=s.session_id
-      ),'[]'::jsonb) AS events
+      ),'[]'::jsonb) AS events,
+      COALESCE((
+        SELECT jsonb_agg(jsonb_build_object('key',r.report_key,'kind',r.kind,'checkpoint',r.checkpoint,'createdAt',r.created_at,'completedAt',r.completed_at,'subject',r.subject,'httpStatus',r.http_status,'status',r.status) ORDER BY r.created_at DESC,r.report_key)
+        FROM (SELECT report_key,kind,checkpoint,created_at,completed_at,subject,http_status,status FROM portfolio_analytics.session_email_reports
+              WHERE session_id=s.session_id ORDER BY created_at DESC,report_key LIMIT 200) r
+      ),'[]'::jsonb) AS email_reports,
+      (SELECT count(*) FROM portfolio_analytics.session_email_reports r WHERE r.session_id=s.session_id) AS email_report_count
     FROM portfolio_analytics.sessions s
     WHERE s.started_at>=now()-interval '30 days' AND s.last_seen>=now()-make_interval(hours=>${hours}::int)
       AND s.event_count>0
@@ -81,6 +88,7 @@ export async function getSessions(hours:number,filter:SessionFilter,page:number)
     id:String(r.session_id),started:new Date(r.started_at).toISOString(),lastSeen:new Date(r.last_seen).toISOString(),
     country:String(r.country),city:typeof r.city==='string'?r.city:null,device:String(r.device),seconds:Number(r.visible_seconds),eventCount:Number(r.event_count),
     location:(typeof r.location_detail==='string'?JSON.parse(r.location_detail):r.location_detail) as LocationEstimate|null,
+    emailReports:(typeof r.email_reports==='string'?JSON.parse(r.email_reports):r.email_reports) as EmailReport[],emailReportCount:Number(r.email_report_count),
     activity:activity[String(r.session_id)]??[],activityCount:Number(r.activity_count),
     events:(typeof r.events==='string'?JSON.parse(r.events):r.events) as SessionEvent[],
   }))

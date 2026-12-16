@@ -224,3 +224,17 @@ const malformed=visitEmail({...emailFixture,city:'Noida\r\nBCC: fake|text',summa
 assert(!/[\r\n]/.test(malformed.subject))
 assert(!malformed.subject.includes('fake|text'))
 console.log('PASS: unique stable visit references, distinct checkpoint/final/resumed subjects, readable estimates, and no raw UUID or header line breaks.')
+
+import {reportKey,providerReportStatus,emailReportStatusLabel} from '../src/lib/analytics-email-report.ts'
+assert.equal(reportKey(false,1,900001),'update-1')
+assert.equal(reportKey(false,1,900002),'update-1')
+assert.notEqual(reportKey(true,1,900001),reportKey(true,1,900002))
+assert.equal(providerReportStatus(200),'accepted')
+assert.equal(providerReportStatus(202),'accepted')
+assert.equal(providerReportStatus(400),'rejected')
+assert.equal(providerReportStatus(429),'rejected')
+assert.equal(providerReportStatus(503),'unconfirmed')
+assert.match(emailReportStatusLabel('accepted'),/Provider accepted/)
+assert.match(emailReportStatusLabel('pending'),/outcome not recorded/)
+assert.match(emailReportStatusLabel('quota_skipped'),/daily limit/)
+console.log('PASS: notification report keys, provider outcomes and honest audit labels.')
