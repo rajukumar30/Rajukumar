@@ -260,6 +260,7 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
       lastFrame = performance.now()
       raf = requestAnimationFrame(tick)
     }
+    let analyticsDragStart=0, analyticsMoved=false
     const down = (e: PointerEvent) => {
       if (!attached || dragging || e.button !== 0) return
       e.preventDefault()
@@ -283,6 +284,7 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
       lastMove = performance.now()
       arrivalSwing = false
       dragging = true
+      analyticsDragStart=performance.now();analyticsMoved=false
       pointerId = e.pointerId
       unit.setPointerCapture(e.pointerId)
       beginFlight()
@@ -292,6 +294,7 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
     }
     const move = (e: PointerEvent) => {
       if (!dragging || e.pointerId !== pointerId) return
+      if(Math.hypot(e.clientX-startX,e.clientY-startY)>=8)analyticsMoved=true
       // The existing animation frame consumes the latest pointer position.
       // Avoid a second layout/read/write pass for each high-frequency event.
       pointerX = e.clientX
@@ -300,6 +303,7 @@ export default function Lanyard({ card }: { card: SiteContent['card'] }) {
     const release = (cancelled: boolean) => {
       if (!dragging) return
       dragging = false
+      if(analyticsMoved)window.dispatchEvent(new CustomEvent("byraju:card-drag",{detail:{seconds:Math.min(600,Math.round((performance.now()-analyticsDragStart)/1000))}}))
       const id = pointerId
       pointerId = null
       document.documentElement.classList.remove('lanyard-drag-active')

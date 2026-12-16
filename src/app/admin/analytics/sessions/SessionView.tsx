@@ -2,6 +2,7 @@ import type { VisitorSession } from '@/lib/analytics-session-db'
 import type { SessionFilter } from '@/lib/analytics-session'
 import { SESSION_FILTERS } from '@/lib/analytics-session'
 import { ACTION_LABELS, type Action } from '@/lib/analytics-model'
+import {activityLabel,activitySummaryRows,ACTIVITY_CAP,BATCH_CAP} from '@/lib/analytics-activity'
 import AnalyticsHeader from '../AnalyticsHeader'
 import s from './sessions.module.css'
 
@@ -23,6 +24,11 @@ function DeviceIcon({device}:{device:string}){
 function VisitorCard({item,expanded}:{item:VisitorSession;expanded:boolean}){
   const views=item.events.filter(e=>e.kind==='view').length
   const clicks=item.events.filter(e=>e.kind==='action')
+  const activityRows=activitySummaryRows(item.activity)
+  const timeline=[
+    ...item.events.map(e=>({id:e.id,time:e.time,label:e.kind==='action'&&e.action?shortAction(e.action)+' clicked':'Viewed '+(pageNames[e.page]??e.page),description:e.kind==='action'?'On '+(pageNames[e.page]??e.page):'Page view',action:e.kind==='action'})),
+    ...item.activity.map(e=>({id:e.id,time:e.time,label:activityLabel(e.activity),description:'On '+(pageNames[e.page]??e.page),action:true}))
+  ].sort((a,b)=>Date.parse(a.time)-Date.parse(b.time))
   const unique=Array.from(new Set(clicks.map(e=>e.action).filter((a):a is Action=>!!a)))
   return <details className={s.session} open={expanded||undefined}>
     <summary className={s.summary}>
@@ -37,25 +43,27 @@ function VisitorCard({item,expanded}:{item:VisitorSession;expanded:boolean}){
       </div>
       <div className={s.last}><span>Last activity</span><strong>{timeFormat.format(new Date(item.lastSeen))}</strong><time dateTime={item.lastSeen}>{dateFormat.format(new Date(item.lastSeen))}</time></div>
       {unique.length>0&&<div className={s.tags} aria-label="Clicked actions">{unique.map(a=><span key={a}>{shortAction(a)}</span>)}</div>}
-      <div className={s.disclosure}><span className={s.showTimeline}>View activity</span><span className={s.hideTimeline}>Hide activity</span><span className={s.eventCount}>{item.events.length} {item.events.length===1?'event':'events'}</span><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="m4 6 4 4 4-4" strokeLinecap="round" strokeLinejoin="round"/></svg></div>
+      <div className={s.disclosure}><span className={s.showTimeline}>View activity</span><span className={s.hideTimeline}>Hide activity</span><span className={s.eventCount}>{timeline.length} {timeline.length===1?'event':'events'}</span><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="m4 6 4 4 4-4" strokeLinecap="round" strokeLinejoin="round"/></svg></div>
     </summary>
     <div className={s.details}>
       <div className={s.detailHeader}><h3>Activity timeline</h3><span>IST</span></div>
       <p className={s.started}>Started {dateFormat.format(new Date(item.started))} · {timeFormat.format(new Date(item.started))}</p>
+      {activityRows.length>0&&<><h3>Engagement details</h3><dl className={s.activityDetails}>{activityRows.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></>}
       <ol className={s.timeline}>
-        {item.events.map((e,i)=>{
+        {timeline.map((e,i)=>{
           const date=dateFormat.format(new Date(e.time))
-          const showDate=date!==dateFormat.format(new Date(i===0?item.started:item.events[i-1].time))
+          const showDate=date!==dateFormat.format(new Date(i===0?item.started:timeline[i-1].time))
           return <li key={e.id} className={s.event}>
             {showDate&&<div className={s.day}>{date}</div>}
             <div className={s.eventRow}>
-              <span className={e.kind==='action'?s.actionDot:s.viewDot} aria-hidden="true"/>
-              <div className={s.eventText}><strong>{e.kind==='action'&&e.action?shortAction(e.action)+' clicked':'Viewed '+(pageNames[e.page]??e.page)}</strong><small>{e.kind==='action'?'On '+(pageNames[e.page]??e.page):'Page view'}</small></div>
+              <span className={e.action?s.actionDot:s.viewDot} aria-hidden="true"/>
+              <div className={s.eventText}><strong>{e.label}</strong><small>{e.description}</small></div>
               <time dateTime={e.time}>{timeFormat.format(new Date(e.time))}</time>
             </div>
           </li>
         })}
       </ol>
+      {item.activityCount>=ACTIVITY_CAP-BATCH_CAP+1&&<p className={s.empty}>Detailed activity is near the 500-event limit; later activity may be missing.</p>}
       {item.eventCount>=100&&<p className={s.empty}>Activity recording capped at 100 events for this session.</p>}
     </div>
   </details>
@@ -78,7 +86,7 @@ export default function SessionView({q,result,updatedAt}:{q:Query;result:Result;
       <div className={s.sectionHeader}><h2>Recent sessions</h2><span>{result?`${result.sessions.length} shown`:'—'} · IST{q.page>1?` · Page ${q.page}`:''}</span></div>
       {!result?<p role="alert" className={s.alert}>Session activity is temporarily unavailable. <a href={query(q.page)}>Refresh</a></p>:result.sessions.length?<div className={s.sessions}>{result.sessions.map(item=><VisitorCard key={item.id} item={item} expanded={result.sessions.length===1}/>)}</div>:<div className={s.emptyCard}><h3>No matching sessions</h3><p>Activity will appear here as visitors open your portfolio. Try a different time range or activity filter.</p></div>}
       {result&&(q.page>1||result.hasMore)&&<div className={s.pagination}>{q.page>1?<a href={query(q.page-1)}>← Previous</a>:<span/>}{result.hasMore&&q.page<500&&<a href={query(q.page+1)}>Next →</a>}</div>}
-      <details className={s.notes}><summary>About this data <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="m4 6 4 4 4-4" strokeLinecap="round"/></svg></summary><p>Sessions use short-lived random IDs, expire after 30 minutes of inactivity or 24 hours, and do not identify a person. Timestamps are server receipt times; rapid events may arrive out of order. City and country are approximate network-derived locations, not exact addresses. Older sessions may have no city; states remain aggregate-only. Visible time estimates exclude background tabs and are not the interval between the first and last event. Session details are available for up to 30 days. <a href="/privacy">Privacy details</a></p></details>
+      <details className={s.notes}><summary>About this data <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="m4 6 4 4 4-4" strokeLinecap="round"/></svg></summary><p>Sessions use short-lived random IDs, expire after 30 minutes of inactivity or 24 hours, and do not identify a person. Page/click timestamps are server receipt times. Detailed events use bounded offsets within a batch; timings and ordering are estimates. A project view means a card was visible for about one second; active means visible with input in the last 30 seconds. Background time is measured only if the tab returns before session expiry. City and country are approximate network-derived locations, not exact addresses. Older sessions may have no city; states remain aggregate-only. Visible time estimates exclude background tabs and are not the interval between the first and last event. Session details are available for up to 30 days. <a href="/privacy">Privacy details</a></p></details>
     </div>
   </main>
 }

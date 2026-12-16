@@ -3,6 +3,8 @@ import { noteSessionActivity } from '@/lib/analytics-visit-alert'
 import { aggregateRows, engagementRows, allowedOrigin, isTrackEvent, approximateRegion, deviceCategories, PUBLIC_PAGES, type PublicPage } from '@/lib/analytics-model'
 import { recordCounts } from '@/lib/analytics-db'
 import { validSessionId } from '@/lib/analytics-session'
+import { validateBatch } from '@/lib/analytics-activity'
+import { recordActivity } from '@/lib/analytics-activity-db'
 import { recordSession } from '@/lib/analytics-session-db'
 
 export const runtime = 'nodejs'
@@ -21,11 +23,23 @@ export async function POST(request: Request) {
   if (!agent || /bot\b|crawler|spider|headless|curl\/|wget\/|preview|facebookexternalhit/i.test(agent)) return response(204)
   if (!request.headers.get('content-type')?.startsWith('application/json')) return response(415)
   const length = Number(request.headers.get('content-length') ?? 0)
-  if (length > 1024) return response(413)
+  if (length > 8192) return response(413)
   try {
     const body = await request.text()
-    if (body.length > 1024) return response(413)
+    if (body.length > 8192) return response(413)
     const event: unknown = JSON.parse(body)
+    if(typeof event==='object'&&event!==null&&(event as {type?:unknown}).type==='activity'){
+      const v=event as {page?:PublicPage;sessionId?:unknown;events?:unknown}
+      const events=validateBatch(v.events)
+      if(!events||!validSessionId(v.sessionId)||!PUBLIC_PAGES.includes(v.page as PublicPage))return response(400)
+      const page=v.page as PublicPage,id=v.sessionId
+      if(await recordActivity(id,page,events,receivedAt)){
+        const {browser,os}=deviceCategories(agent)
+        after(async()=>{try{await noteSessionActivity(id,{type:'activity',page},{region:approximateRegion(request.headers),browser,os},receivedAt)}catch{}})
+      }
+      return response(204)
+    }
+    if(body.length>1024)return response(413)
     const leaving=typeof event==='object'&&event!==null&&(event as {type?:unknown}).type==='leave'&&PUBLIC_PAGES.includes((event as {page?:PublicPage}).page as PublicPage)
     if (!leaving&&!isTrackEvent(event)) return response(400)
     const id=(event as {sessionId?:unknown}).sessionId

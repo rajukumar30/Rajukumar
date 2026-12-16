@@ -53,7 +53,7 @@ export default function ProjectCatalog({ projects }: { projects: Project[] }) {
       {more.length > 0 && <section className={featured.length ? "project-group" : "catalog-more"} aria-labelledby="catalog-more-heading">
         <h2 id="catalog-more-heading" className="project-group-title">{featured.length ? 'More projects' : 'Projects'}</h2>
         <div className="project-archive">{more.map(p => (
-          <article key={p.title} className="project-entry">
+          <article key={p.title} className="project-entry" data-analytics-project={p.title}>
             <span className="project-entry-label">{p.label}</span>
             <h3>{p.title}</h3>
             <p>{p.text}</p>

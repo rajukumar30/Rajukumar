@@ -1,5 +1,7 @@
 import { ACTION_LABELS, ACTIONS, type Action, type PublicPage, type Source } from './analytics-model.ts'
 
+import {activityLabel,activitySummaryRows,type RecordedActivity} from './analytics-activity.ts'
+
 type VisitDetails = {
   startedAt: string | Date
   city: string | null
@@ -11,7 +13,7 @@ type VisitDetails = {
   page: PublicPage
   source: Source
   todaySessions: number
-  summary?: { final:boolean; checkpoint:number; lastActivity:string; visibleSeconds:number; events:{time:string;kind:'view'|'action';page:PublicPage;action:Action|null}[] }
+  summary?: { final:boolean; checkpoint:number; lastActivity:string; visibleSeconds:number; events:{time:string;kind:'view'|'action';page:PublicPage;action:Action|null}[]; activity?:RecordedActivity[]; activityCapped?:boolean }
 }
 const dashboard='https://www.byraju.in/admin/analytics/sessions'
 const settings='https://www.byraju.in/admin/analytics/security'
@@ -45,7 +47,13 @@ export function visitEmail(v:VisitDetails){
   const clicks=summary?.events.filter(e=>e.kind==='action')??[]
   const pageCounts=Object.entries(pageNames).map(([path,name])=>[name,String(views.filter(e=>e.page===path).length)] as [string,string]).filter(([,n])=>n!=='0')
   const actionCounts=ACTIONS.map(action=>[ACTION_LABELS[action],String(clicks.filter(e=>e.action===action).length)] as [string,string]).filter(([,n])=>n!=='0')
-  const timeline=summary?.events.map(e=>[formatTime(e.time),e.kind==='view'?'Viewed '+pageNames[e.page]:e.action?ACTION_LABELS[e.action]+' · '+pageNames[e.page]:'Click'] as [string,string])??[]
+  const activity=summary?.activity??[]
+  const activityRows=activitySummaryRows(activity)
+  const timeline=[
+    ...(summary?.events.map(e=>({time:e.time,label:e.kind==='view'?'Viewed '+pageNames[e.page]:e.action?ACTION_LABELS[e.action]+' · '+pageNames[e.page]:'Click'}))??[]),
+    ...activity.map(e=>({time:e.time,label:activityLabel(e.activity)+' · '+(pageNames[e.page as PublicPage]??e.page)}))
+  ].sort((a,b)=>Date.parse(a.time)-Date.parse(b.time)).map(e=>[formatTime(e.time),e.label] as [string,string])
+  const limitNote=summary?.activityCapped?'Activity recording has approached its session limit; later entries may be missing.':''
   const details:[string,string][]=summary?[
     ['Session started',formatTime(v.startedAt)],['Last observed activity',formatTime(summary.lastActivity)],
     ['Estimated visible time',duration(summary.visibleSeconds)],['Page views',String(views.length)],['Clicks',String(clicks.length)],
@@ -65,12 +73,13 @@ export function visitEmail(v:VisitDetails){
     'Browser: '+v.browser,
     'Operating system: '+v.os,
     ...details.map(([k,val])=>k+': '+val),
-    ...(summary?['','Pages viewed:',...pageCounts.map(([k,val])=>k+': '+val),'','Clicks:',...(actionCounts.length?actionCounts.map(([k,val])=>k+': '+val):['No recorded clicks']),'','Activity timeline:',...timeline.map(([k,val])=>k+' — '+val)]:[]),
+    ...(summary?['','Pages viewed:',...pageCounts.map(([k,val])=>k+': '+val),'','Clicks:',...(actionCounts.length?actionCounts.map(([k,val])=>k+': '+val):['No recorded clicks']),'','Engagement details:',...activityRows.map(([k,val])=>k+': '+val),'','Activity timeline:',...timeline.map(([k,val])=>k+' — '+val),limitNote]:[]),
     'Sessions started today (IST): '+count,
     '', 'View visitor activity: '+dashboard,
     '', privacy, 'Notification settings: '+settings
   ].join('\n')
   const row=(label:string,value:string)=>`<tr><td width="42%" valign="top" style="padding:11px 10px 11px 0;border-bottom:1px solid #e6e6e6;font-size:13px;line-height:20px;color:#666666;">${escapeHtml(label)}</td><td valign="top" style="padding:11px 0;border-bottom:1px solid #e6e6e6;text-align:right;font-size:14px;line-height:20px;color:#171717;font-weight:600;overflow-wrap:anywhere;">${escapeHtml(value)}</td></tr>`
+  const compactRow=(label:string,value:string)=>`<tr><td>${escapeHtml(label)}</td><td>${escapeHtml(value)}</td></tr>`
   const section=(label:string,rows:string)=>`<tr><td style="padding:22px 22px 0;"><h2 style="margin:0 0 5px;font-size:15px;line-height:21px;color:#171717;font-weight:700;">${escapeHtml(label)}</h2><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse:collapse;">${rows}</table></td></tr>`
   // Table-based structure, no remote images, scripts, or web fonts. Inline styles
   // and a plain-text fallback keep the message readable in mobile mail clients.
@@ -91,7 +100,9 @@ export function visitEmail(v:VisitDetails){
 ${section('Visit details',details.map(([k,val])=>row(k,val)).join(''))}
 ${summary?section('Pages viewed',pageCounts.length?pageCounts.map(([k,val])=>row(k,val)).join(''):row('Page views','None recorded')):''}
 ${summary?section('Click activity',actionCounts.length?actionCounts.map(([k,val])=>row(k,val)).join(''):row('Clicks','None recorded')):''}
-${summary?section('Activity timeline (IST)',timeline.length?timeline.map(([k,val])=>row(k,val)).join(''):row('Activity','None recorded')):''}
+${activityRows.length?section('Engagement details',activityRows.map(([k,val])=>row(k,val)).join('')):''}
+${summary?section('Activity timeline (IST)',timeline.length?timeline.map(([k,val])=>compactRow(k,val)).join(''):row('Activity','None recorded')):''}
+${limitNote?section('Recording limit',row('Note',limitNote)):''}
 ${section('Location · approximate',row('City',city)+row('State / region',region)+row('Country',country))}
 ${section('Device & browser',row('Device',v.device)+row('Browser',v.browser)+row('Operating system',v.os))}
 </table></td></tr>

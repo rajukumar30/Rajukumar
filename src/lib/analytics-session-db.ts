@@ -1,5 +1,7 @@
 import { neon } from '@neondatabase/serverless'
 import { approximateCity, countryCode, deviceCategories, type TrackEvent, type Action, type PublicPage } from './analytics-model'
+import type { RecordedActivity } from './analytics-activity'
+import {getActivity} from './analytics-activity-db'
 import type { SessionFilter } from './analytics-session'
 
 function database(){
@@ -52,12 +54,12 @@ export async function recordSession(id:string,event:TrackEvent,headers:Headers,r
   try{await pruneExpiredSessions(sql)}catch{}
 }
 export type SessionEvent={id:string;time:string;kind:'view'|'action';page:PublicPage;action:Action|null}
-export type VisitorSession={id:string;started:string;lastSeen:string;country:string;city:string|null;device:string;seconds:number;events:SessionEvent[];eventCount:number}
+export type VisitorSession={id:string;started:string;lastSeen:string;country:string;city:string|null;device:string;seconds:number;events:SessionEvent[];eventCount:number;activity:RecordedActivity[];activityCount:number}
 export async function getSessions(hours:number,filter:SessionFilter,page:number){
   const sql=database()
   try{await pruneExpiredSessions(sql)}catch{}
   const rows=await sql`
-    SELECT s.session_id,s.started_at,s.last_seen,s.country,s.city,s.device,s.visible_seconds,s.event_count,
+    SELECT s.session_id,s.started_at,s.last_seen,s.country,s.city,s.device,s.visible_seconds,s.event_count,s.activity_count,
       COALESCE((
         SELECT jsonb_agg(jsonb_build_object('id',e.event_id,'time',e.occurred_at,'kind',e.kind,'page',e.page,'action',e.action) ORDER BY e.occurred_at,e.event_id)
         FROM portfolio_analytics.session_events e WHERE e.session_id=s.session_id
@@ -72,9 +74,11 @@ export async function getSessions(hours:number,filter:SessionFilter,page:number)
     ORDER BY s.last_seen DESC,s.session_id DESC
     LIMIT 21 OFFSET ${(page-1)*20}
   `
+  const activity=await getActivity(rows.slice(0,20).map(r=>String(r.session_id)))
   const sessions:VisitorSession[]=rows.slice(0,20).map(r=>({
     id:String(r.session_id),started:new Date(r.started_at).toISOString(),lastSeen:new Date(r.last_seen).toISOString(),
     country:String(r.country),city:typeof r.city==='string'?r.city:null,device:String(r.device),seconds:Number(r.visible_seconds),eventCount:Number(r.event_count),
+    activity:activity[String(r.session_id)]??[],activityCount:Number(r.activity_count),
     events:(typeof r.events==='string'?JSON.parse(r.events):r.events) as SessionEvent[],
   }))
   return {sessions,hasMore:rows.length>20}

@@ -10,7 +10,7 @@ export function ProjectLinks({ project }: { project: SiteContent['projects']['it
 
 export function ProjectCard({ project: p, reveal = true }: { project: SiteContent['projects']['items'][number]; reveal?: boolean }) {
   return (
-    <article className={reveal ? "pc rv" : "pc"}>
+    <article className={reveal ? "pc rv" : "pc"} data-analytics-project={p.title}>
       <div className="pi2">
         {p.cover ? <div className="project-cover" aria-hidden="true"><span>{p.cover}</span><i /></div> : <ProjectArt name={p.art} />}
         <span className="lbl">{p.label}</span>

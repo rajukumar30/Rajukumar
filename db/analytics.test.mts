@@ -133,3 +133,38 @@ assert(report.html.includes('Resume download button'))
 assert(report.html.includes('Activity timeline (IST)'))
 assert(report.text.includes('Estimated visible time: 1m 0s'))
 console.log('PASS: ten-minute checkpoints, departure grace, missing departure fallback, resumed activity and session report.')
+
+import {validateActivity,validateBatch,attentionTime,summarizeActivity,activityLabel,PROJECTS,NAV_TARGETS,BATCH_CAP,type RecordedActivity} from '../src/lib/analytics-activity.ts'
+assert.deepEqual(validateActivity({kind:'section',target:'skills',seconds:12,agoMs:100,secret:'not stored'}),{kind:'section',target:'skills',seconds:12,agoMs:100})
+assert.equal(validateActivity({kind:'section',target:'<script>',seconds:12,agoMs:0}),null)
+assert.equal(validateActivity({kind:'section',target:'home',seconds:61,agoMs:0}),null)
+assert.equal(validateActivity({kind:'attention',active:60,idle:1,background:0,agoMs:0}),null)
+assert.equal(validateActivity({kind:'attention',active:0,idle:0,background:1801,agoMs:0}),null)
+assert.equal(validateActivity({kind:'scroll',percent:42,agoMs:0}),null)
+assert.equal(validateActivity({kind:'card_drag',seconds:4,agoMs:-1}),null)
+assert.equal(validateActivity({kind:'project_click',target:'https://private.example',agoMs:0}),null)
+assert.equal(validateBatch(Array(BATCH_CAP+1).fill({kind:'scroll',percent:25,agoMs:0})),null)
+assert.equal(validateBatch([{kind:'scroll',percent:25,agoMs:0},{kind:'bad',agoMs:0}]),null)
+for(const title of PROJECTS)assert(validateActivity({kind:'project_view',target:title,agoMs:0}))
+for(const target of NAV_TARGETS)assert(validateActivity({kind:'navigation',target,agoMs:0}))
+assert.deepEqual(attentionTime(25_000,35_000,0),{active:5000,idle:5000})
+assert.deepEqual(attentionTime(45_000,50_000,0),{active:0,idle:5000})
+assert.deepEqual(attentionTime(20_000,25_000,23_000),{active:5000,idle:0})
+const detail:RecordedActivity[]=[
+ {id:'1',time:'2026-12-16T15:19:55Z',page:'/',activity:{kind:'section',target:'about',seconds:12}},
+ {id:'2',time:'2026-12-16T15:20:10Z',page:'/',activity:{kind:'card_drag',seconds:3}},
+ {id:'3',time:'2026-12-16T15:20:15Z',page:'/',activity:{kind:'attention',active:15,idle:5,background:0}},
+ {id:'4',time:'2026-12-16T15:20:20Z',page:'/',activity:{kind:'scroll',percent:75}},
+ {id:'5',time:'2026-12-16T15:20:21Z',page:'/',activity:{kind:'project_view',target:'Orvilo'}},
+ {id:'6',time:'2026-12-16T15:20:22Z',page:'/',activity:{kind:'navigation',target:'resume'}},
+ {id:'7',time:'2026-12-16T15:20:23Z',page:'/projects',activity:{kind:'project_click',target:'TrackWise'}},
+]
+const stats=summarizeActivity(detail)
+assert.equal(stats.sections.about,12);assert.equal(stats.dragSeconds,3);assert.equal(stats.drags,1);assert.equal(stats.scroll,75)
+assert.equal(stats.active,15);assert.equal(stats.idle,5);assert.deepEqual(stats.projects,['Orvilo']);assert.deepEqual(stats.projectClicks,['TrackWise'])
+assert.equal(activityLabel(detail[1].activity),'ID card drag · 3s interaction')
+const advancedReport=visitEmail({startedAt:'2026-12-16T15:19:52Z',city:'Faridabad',country:'IN',region:'Haryana',device:'Mobile',browser:'Chrome',os:'Android',page:'/',source:'Direct / unknown',todaySessions:2,summary:{final:true,checkpoint:0,lastActivity:'2026-12-16T15:20:52Z',visibleSeconds:60,events:[{time:'2026-12-16T15:19:52Z',kind:'view',page:'/',action:null},{time:'2026-12-16T15:20:00Z',kind:'action',page:'/',action:'resume_download'}],activity:detail}})
+for(const part of ['ID card drag','About visible time','75%','Orvilo','TrackWise','Estimated active time','Navigated to Resume']){assert(advancedReport.html.includes(part));assert(advancedReport.text.includes(part))}
+assert(advancedReport.text.indexOf('About · 12s visible')<advancedReport.text.indexOf('Resume download button · Home'))
+assert(advancedReport.text.indexOf('Resume download button · Home')<advancedReport.text.indexOf('ID card drag · 3s interaction'))
+console.log('PASS: detailed event allowlists, sanitization, batch bounds, attention intervals, summary and chronological emails.')

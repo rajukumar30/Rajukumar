@@ -2,6 +2,7 @@ import { neon } from '@neondatabase/serverless'
 import { tokenDigest } from './analytics-auth'
 import { type TrackEvent, type PublicPage, type Action, type Source, type approximateRegion } from './analytics-model'
 import { analyticsSender, visitEmail } from './analytics-visit-email'
+import type { RecordedActivity } from './analytics-activity'
 import { summaryDecision } from './analytics-session-email-timing'
 
 export const VISIT_ALERT_LIMIT=80
@@ -25,7 +26,7 @@ export async function setVisitAlerts(token:string,enabled:boolean){
   return r.length===1
 }
 type Context={region:ReturnType<typeof approximateRegion>;browser:string;os:string}
-type SessionSignal=TrackEvent | {type:'leave';page:PublicPage}
+type SessionSignal=TrackEvent | {type:'leave';page:PublicPage} | {type:'activity';page:PublicPage}
 export async function noteSessionActivity(id:string,event:SessionSignal,context:Context,receivedAt:string){
  if(!visitDeliveryConfigured())return
  const sql=db()
@@ -35,7 +36,7 @@ export async function noteSessionActivity(id:string,event:SessionSignal,context:
      FROM portfolio_analytics.visit_alert_settings p,portfolio_analytics.sessions s
      WHERE m.session_id=${id}::uuid AND s.session_id=m.session_id AND p.singleton AND p.enabled AND s.started_at>=p.enabled_at AND s.started_at>now()-interval '24 hours'
      AND s.last_seen<=${receivedAt}::timestamptz AND (m.final_seen IS NULL OR s.last_seen>m.final_seen) RETURNING m.session_id`
- }else if(event.type!=='duration'&&event.type!=='action'){
+ }else if(event.type!=='duration'&&event.type!=='action'&&event.type!=='activity'){
    rows=await sql`INSERT INTO portfolio_analytics.session_email_state(session_id,source,region,browser,os)
      SELECT s.session_id,${event.source},${context.region.label},${context.browser},${context.os}
      FROM portfolio_analytics.sessions s JOIN portfolio_analytics.visit_alert_settings p ON p.singleton AND p.enabled
@@ -56,14 +57,16 @@ export async function processSessionEmail(id:string):Promise<number|null>{
  if(!visitDeliveryConfigured())return null
  const sql=db()
  const rows=await sql`
-  SELECT s.started_at,s.last_seen,s.city,s.country,s.device,s.visible_seconds,m.source,m.region,m.browser,m.os,m.leave_at,m.last_checkpoint,m.final_seen,
+  SELECT s.started_at,s.last_seen,s.city,s.country,s.device,s.visible_seconds,s.activity_count,m.source,m.region,m.browser,m.os,m.leave_at,m.last_checkpoint,m.final_seen,
    now() AS server_now,
    (SELECT count(*) FROM portfolio_analytics.sessions t
      WHERE t.started_at>=date_trunc('day',s.started_at AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata'
        AND t.started_at<(date_trunc('day',s.started_at AT TIME ZONE 'Asia/Kolkata')+interval '1 day') AT TIME ZONE 'Asia/Kolkata'
        AND EXISTS(SELECT 1 FROM portfolio_analytics.session_events e WHERE e.session_id=t.session_id AND e.kind='view')) AS today_sessions,
    COALESCE((SELECT jsonb_agg(jsonb_build_object('time',e.occurred_at,'kind',e.kind,'page',e.page,'action',e.action) ORDER BY e.occurred_at,e.event_id)
-    FROM portfolio_analytics.session_events e WHERE e.session_id=s.session_id),'[]'::jsonb) AS events
+    FROM portfolio_analytics.session_events e WHERE e.session_id=s.session_id),'[]'::jsonb) AS events,
+   COALESCE((SELECT jsonb_agg(jsonb_build_object('id',a.event_id,'time',a.occurred_at,'page',a.page,'activity',a.detail) ORDER BY a.occurred_at,a.event_id)
+     FROM portfolio_analytics.session_activity a WHERE a.session_id=s.session_id),'[]'::jsonb) AS activity
   FROM portfolio_analytics.sessions s JOIN portfolio_analytics.session_email_state m ON m.session_id=s.session_id
   JOIN portfolio_analytics.visit_alert_settings p ON p.singleton AND p.enabled
   WHERE s.session_id=${id}::uuid AND s.started_at>=p.enabled_at AND s.started_at>now()-interval '25 hours'
@@ -85,6 +88,7 @@ export async function processSessionEmail(id:string):Promise<number|null>{
    FROM portfolio_analytics.sessions s,portfolio_analytics.visit_alert_settings p
    WHERE m.session_id=${id}::uuid AND s.session_id=m.session_id AND p.singleton AND p.enabled AND s.started_at>=p.enabled_at
    AND s.last_seen=${new Date(v.last_seen).toISOString()}::timestamptz
+   AND s.activity_count=${Number(v.activity_count)}
    AND m.leave_at IS NOT DISTINCT FROM ${v.leave_at?new Date(v.leave_at).toISOString():null}::timestamptz
    AND (CASE WHEN ${final} THEN m.final_seen IS NULL OR m.final_seen<${observed}::timestamptz ELSE m.last_checkpoint<${decision.checkpoint}::int END)
    RETURNING m.session_id
@@ -104,7 +108,7 @@ export async function processSessionEmail(id:string):Promise<number|null>{
   const message=visitEmail({
    startedAt:new Date(v.started_at),city:typeof v.city==='string'?v.city:null,country:String(v.country),region:v.region??null,
    device:String(v.device),browser:String(v.browser),os:String(v.os),page:entry,source:v.source as Source,todaySessions:Number(v.today_sessions),
-   summary:{final,checkpoint:decision.checkpoint,lastActivity:observed,visibleSeconds:Number(v.visible_seconds),events}
+   summary:{final,checkpoint:decision.checkpoint,lastActivity:observed,visibleSeconds:Number(v.visible_seconds),events,activity:(typeof v.activity==='string'?JSON.parse(v.activity):v.activity) as RecordedActivity[],activityCapped:Number(v.activity_count)>=477}
   })
   const key=final?'final-'+decision.observed:'update-'+decision.checkpoint
   const result=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':'portfolio-summary-'+id+'-'+key},body:JSON.stringify({from:analyticsSender(process.env.ANALYTICS_RESET_FROM!),to:[process.env.ANALYTICS_OWNER_EMAIL],...message}),cache:'no-store',signal:AbortSignal.timeout(10000)})
