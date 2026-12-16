@@ -90,7 +90,7 @@ export default async function AnalyticsPage({searchParams}:Props){
       <div className={styles.top}><Logo/><form action="/api/analytics/auth" method="post"><input type="hidden" name="action" value="logout"/><button className={styles.logout} type="submit">Sign out</button></form></div>
       <div className={styles.heading}>
         <div><h1>Analytics<span>.</span></h1><p>Portfolio traffic &amp; engagement · Private owner dashboard</p></div>
-        <AutoRefresh updated={new Date().toISOString().slice(11,16)}/>
+        <div className={styles.dashboardActions}><a className={styles.sessionLink} href="/admin/analytics/sessions">Visitor sessions →</a><AutoRefresh updated={new Date().toISOString().slice(11,16)}/></div>
       </div>
       <section className={styles.filters} aria-label="Report filters">
         <nav className={styles.ranges} aria-label="Reporting period">{[7,30,90].map(d=><a key={d} href={`?days=${d}`} aria-current={p.preset===d?'page':undefined}>{d} days</a>)}</nav>

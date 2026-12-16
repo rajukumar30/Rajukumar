@@ -59,3 +59,21 @@ assert(parsePeriod({from:'2024-01-01',to:'2026-12-16'},'2026-12-16').invalid)
 assert(parsePeriod({from:'2026-12-10',to:'2026-12-17'},'2026-12-16').invalid)
 assert.equal(csvCell('=SUM(1,2)'), `"'=SUM(1,2)"`)
 console.log('PASS: engagement types, device and region categorization, duration samples, date validation, period comparison and CSV safety.')
+
+import { validSessionId, nextSession, SESSION_IDLE_MS, SESSION_MAX_MS, sessionFilters } from '../src/lib/analytics-session.ts'
+const first='2684a42c-1310-4703-8e31-4beb2bad233c'
+const second='62bd9298-9684-4889-908e-21719ce2b06e'
+assert(validSessionId(first))
+assert(!validSessionId('user@example.com'))
+assert(!validSessionId('00000000-0000-0000-0000-000000000000'))
+const initial=nextSession(null,1000,()=>first)
+assert.equal(initial.id,first)
+const same=nextSession(initial,2000,()=>second)
+assert.equal(same.id,first)
+assert.equal(same.last,2000)
+assert.equal(nextSession(same,2000+SESSION_IDLE_MS,()=>second).id,second)
+assert.equal(nextSession({...initial,last:1000+SESSION_MAX_MS-1000},1000+SESSION_MAX_MS,()=>second).id,second)
+assert.equal(nextSession({...initial,last:5000},3000,()=>second).id,second)
+assert.deepEqual(sessionFilters({window:'24h',filter:'whatsapp',page:'2'}),{hours:24,filter:'whatsapp',page:2,window:'24h'})
+assert.deepEqual(sessionFilters({window:'invalid',filter:'raw url',page:'0'}),{hours:168,filter:'all',page:1,window:'7d'})
+console.log('PASS: random session identifier validation, reuse, expiry, and report filters.')

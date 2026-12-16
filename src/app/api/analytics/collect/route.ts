@@ -1,5 +1,7 @@
 import { aggregateRows, engagementRows, allowedOrigin, isTrackEvent } from '@/lib/analytics-model'
 import { recordCounts } from '@/lib/analytics-db'
+import { validSessionId } from '@/lib/analytics-session'
+import { recordSession } from '@/lib/analytics-session-db'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -9,6 +11,7 @@ function response(status: number) {
 }
 
 export async function POST(request: Request) {
+  const receivedAt=new Date().toISOString()
   if (!allowedOrigin(request)) return response(403)
   if (process.env.VERCEL_ENV && process.env.VERCEL_ENV !== 'production') return response(204)
   if (request.headers.get('sec-gpc') === '1' || request.headers.get('dnt') === '1') return response(204)
@@ -22,7 +25,10 @@ export async function POST(request: Request) {
     if (body.length > 1024) return response(413)
     const event: unknown = JSON.parse(body)
     if (!isTrackEvent(event)) return response(400)
+    const id=(event as {sessionId?:unknown}).sessionId
+    if(id!==undefined&&!validSessionId(id))return response(400)
     await recordCounts(event.type === 'action' || event.type === 'duration' ? [] : aggregateRows(event,request.headers), engagementRows(event,request.headers))
+    if(validSessionId(id)){try{await recordSession(id,event,request.headers,receivedAt)}catch{ /* Aggregate traffic stays available even if the session log fails. */ }}
     return response(204)
   } catch { return response(503) }
 }

@@ -3,9 +3,12 @@
 import { useEffect, useRef } from 'react'
 import { usePathname } from 'next/navigation'
 import { ACTIONS, PUBLIC_PAGES, referrerSource, type Action, type PublicPage, type TrackEvent } from '@/lib/analytics-model'
+import { browserSession, trackingAllowed } from '@/lib/analytics-session'
 
 function send(event:TrackEvent, beacon=false) {
-  const body=JSON.stringify(event)
+  if(!trackingAllowed())return
+  const sessionId=browserSession()
+  const body=JSON.stringify(sessionId?{...event,sessionId}:event)
   if(beacon&&navigator.sendBeacon?.('/api/analytics/collect',new Blob([body],{type:'application/json'}))) return
   void fetch('/api/analytics/collect',{method:'POST',headers:{'Content-Type':'application/json'},body,keepalive:true,credentials:'same-origin'}).catch(()=>{})
 }
@@ -16,8 +19,7 @@ export default function TrafficAnalytics(){
   useEffect(()=>{
     if(!PUBLIC_PAGES.includes(path as PublicPage)){lastSent.current=null;return}
     const page=path as PublicPage
-    const nav=navigator as Navigator & {globalPrivacyControl?:boolean}
-    if(nav.globalPrivacyControl||nav.doNotTrack==='1')return
+    if(!trackingAllowed())return
     if(lastSent.current===path)return
     let active=false,started:number|null=null,remainder=0,sampled=false
     const begin=()=>{if(active&&started===null&&document.visibilityState==='visible')started=performance.now()}

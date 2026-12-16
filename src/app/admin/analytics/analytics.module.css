@@ -79,3 +79,5 @@
 .dateForm input:focus-visible,.control:focus-visible,.export:focus-visible{outline:2px solid #ff2a1f;outline-offset:3px}
 @media(max-width:760px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stat:last-child{grid-column:auto}.filters{align-items:flex-start;gap:10px}.dateForm{width:100%;display:grid;grid-template-columns:1fr 1fr auto}.dateForm input{width:100%}.export{margin-left:0}.refresh{width:100%}.stat strong{font-size:clamp(24px,6vw,36px)}.sectionHeading{font-size:20px}}
 @media(max-width:380px){.stats{grid-template-columns:1fr}.dateForm{grid-template-columns:1fr 1fr}.dateForm .control{grid-column:1/-1}.filters{padding:12px}}
+.dashboardActions{display:flex;flex-direction:column;align-items:flex-end;gap:10px}.sessionLink{display:inline-flex;align-items:center;border-radius:8px;background:#ff2a1f;color:#080808;text-decoration:none;font:700 13px 'Space Grotesk',sans-serif;padding:11px 16px}.sessionLink:hover{background:#ff554d}.sessionLink:focus-visible{outline:2px solid #ff2a1f;outline-offset:3px}
+@media(max-width:760px){.dashboardActions{align-items:flex-start;width:100%}}
