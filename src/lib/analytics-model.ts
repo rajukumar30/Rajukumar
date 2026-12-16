@@ -52,11 +52,17 @@ function cleanCity(value: string | null) {
   return city.length <= 80 && /^[\p{L}\p{M}\p{N} .,'’()\-]+$/u.test(city) ? city : ''
 }
 
+// Only the hosting platform's coarse city header; no GPS or IP persistence.
+export function approximateCity(headers:Headers):string|null {
+  if(countryCode(headers.get('x-vercel-ip-country'))==='Unknown')return null
+  return cleanCity(headers.get('x-vercel-ip-city'))||null
+}
+
 export function aggregateRows(event: ViewEvent, headers: Headers): Count[] {
   const country = countryCode(headers.get('x-vercel-ip-country'))
   const rawRegion = (headers.get('x-vercel-ip-country-region') ?? '').toUpperCase()
   const region = /^[A-Z0-9]{1,3}$/.test(rawRegion) ? rawRegion : ''
-  const city = country === 'Unknown' ? '' : cleanCity(headers.get('x-vercel-ip-city'))
+  const city = approximateCity(headers)
   const geoKey = city ? JSON.stringify([country, region, city]) : 'Unknown'
   const geoLabel = city ? [city, region, country].filter(Boolean).join(', ') : 'Unknown city'
   const v = event.visit ? 1 : 0

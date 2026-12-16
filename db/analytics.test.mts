@@ -77,3 +77,13 @@ assert.equal(nextSession({...initial,last:5000},3000,()=>second).id,second)
 assert.deepEqual(sessionFilters({window:'24h',filter:'whatsapp',page:'2'}),{hours:24,filter:'whatsapp',page:2,window:'24h'})
 assert.deepEqual(sessionFilters({window:'invalid',filter:'raw url',page:'0'}),{hours:168,filter:'all',page:1,window:'7d'})
 console.log('PASS: random session identifier validation, reuse, expiry, and report filters.')
+
+import { approximateCity } from '../src/lib/analytics-model.ts'
+assert.equal(approximateCity(new Headers({'x-vercel-ip-country':'IN','x-vercel-ip-city':'Greater%20Noida'})),'Greater Noida')
+assert.equal(approximateCity(new Headers({'x-vercel-ip-country':'IN','x-vercel-ip-city':'Bengaluru'})),'Bengaluru')
+assert.equal(approximateCity(new Headers({'x-vercel-ip-city':'Noida'})),null)
+assert.equal(approximateCity(new Headers({'x-vercel-ip-country':'IN','x-vercel-ip-city':'<script>bad</script>'})),null)
+assert.equal(approximateCity(new Headers({'x-vercel-ip-country':'IN','x-vercel-ip-city':'a'.repeat(81)})),null)
+assert.equal(approximateCity(new Headers({'x-vercel-ip-country':'IN','x-vercel-ip-city':'%E0%A4%A'})),null)
+assert.equal(approximateCity(new Headers({'x-vercel-ip-country':'IN'})),null)
+console.log('PASS: coarse session city validation, unknown and malformed city handling.')

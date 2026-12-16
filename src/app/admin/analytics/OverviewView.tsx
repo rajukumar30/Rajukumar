@@ -1,7 +1,7 @@
 import type {getAnalytics} from '@/lib/analytics-db'
 import type {Period} from '@/lib/analytics-range'
 import {periodQuery} from '@/lib/analytics-range'
-import AutoRefresh from './AutoRefresh'
+import AnalyticsHeader from './AnalyticsHeader'
 import TrafficChart from './TrafficChart'
 import BreakdownTabs from './BreakdownTabs'
 import styles from './overview.module.css'
@@ -10,7 +10,6 @@ type Data=Awaited<ReturnType<typeof getAnalytics>>
 const pageNames:Record<string,string>={'/':'Home','/projects':'Projects','/resume':'Resume'}
 const fmt=(n:number)=>n.toLocaleString('en-IN')
 const dateFmt=new Intl.DateTimeFormat('en-IN',{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'})
-const timeFmt=new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',hour:'numeric',minute:'2-digit',hour12:true})
 const dateLabel=(date:string)=>dateFmt.format(new Date(date+'T00:00:00Z'))
 const rangeLabel=(from:string,to:string)=>from===to?dateLabel(from):`${dateLabel(from)} – ${dateLabel(to)}`
 function duration(seconds:number|null){
@@ -35,12 +34,7 @@ export default function OverviewView({period:p,data,today,updatedAt}:{period:Per
   const hasBaseline=!!data&&(data.previous.views>0||data.previous.visits>0||data.previous.downloads>0||data.previous.hire>0||(data.previous.avgSeconds??0)>0)
   return <main className={styles.page}>
     <div className={styles.shell}>
-      <div className={styles.topbar}>
-        <a className={styles.brand} href="/">byraju<span>.</span></a>
-        <nav aria-label="Analytics navigation" className={styles.navigation}><a href="/admin/analytics" aria-current="page">Overview</a><a href="/admin/analytics/sessions">Sessions</a></nav>
-        <form action="/api/analytics/auth" method="post"><input type="hidden" name="action" value="logout"/><button className={styles.signout} type="submit">Sign out</button></form>
-      </div>
-      <div className={styles.heading}><h1>Analytics<span>.</span></h1><AutoRefresh updated={timeFmt.format(new Date(updatedAt))} zone="IST" compact/></div>
+      <AnalyticsHeader active="overview" updatedAt={updatedAt}/>
       <section className={styles.filters} aria-label="Report filters">
         <div className={styles.filterTop}>
           <nav className={styles.ranges} aria-label="Reporting period">{[7,30,90].map(d=><a key={d} href={`?days=${d}`} aria-current={p.preset===d?'page':undefined}>{d} days</a>)}</nav>
@@ -70,7 +64,7 @@ export default function OverviewView({period:p,data,today,updatedAt}:{period:Per
         <TrafficChart timeline={data.timeline}/>
         <BreakdownTabs data={data}/>
       </>}
-      <details className={styles.notes}><summary>About analytics data <span aria-hidden="true">⌄</span></summary><p>Report days use UTC; refresh times and session timestamps use IST. Percentage changes compare equal-length periods; a missing comparison means no previous baseline for that metric. Visits are estimates, not unique people. Resume downloads count button clicks, not completed PDF saves. Visible time excludes hidden tabs and is estimated from measured views; some sends may be missed. City and state data are approximate, with buckets below 3 views combined for privacy. New metrics cannot be backfilled. <a href="/privacy">Privacy details</a></p></details>
+      <details className={styles.notes}><summary>About analytics data <span aria-hidden="true">⌄</span></summary><p>Report days use UTC; refresh times and session timestamps use IST. Percentage changes compare equal-length periods; a missing comparison means no previous baseline for that metric. Visits are estimates, not unique people. Resume downloads count button clicks, not completed PDF saves. Visible time excludes hidden tabs and is estimated from measured views; some sends may be missed. Aggregate city and state data are approximate, with buckets below 3 views combined for privacy. Short-lived sessions may show an approximate city and country when available. New metrics cannot be backfilled. <a href="/privacy">Privacy details</a></p></details>
     </div>
   </main>
 }

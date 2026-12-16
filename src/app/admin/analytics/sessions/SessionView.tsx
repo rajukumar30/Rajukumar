@@ -2,14 +2,13 @@ import type { VisitorSession } from '@/lib/analytics-session-db'
 import type { SessionFilter } from '@/lib/analytics-session'
 import { SESSION_FILTERS } from '@/lib/analytics-session'
 import { ACTION_LABELS, type Action } from '@/lib/analytics-model'
-import AutoRefresh from '../AutoRefresh'
+import AnalyticsHeader from '../AnalyticsHeader'
 import s from './sessions.module.css'
 
 type Query={hours:number;filter:SessionFilter;page:number;window:string}
 type Result={sessions:VisitorSession[];hasMore:boolean}|null
 const timeFormat=new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',hour:'numeric',minute:'2-digit',second:'2-digit',hour12:true})
 const dateFormat=new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',year:'numeric'})
-const updateFormat=new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',hour:'numeric',minute:'2-digit',hour12:true})
 const countries=new Intl.DisplayNames(['en'],{type:'region'})
 const pageNames:Record<string,string>={'/':'Home','/projects':'Projects','/resume':'Resume'}
 const countryName=(country:string)=>{try{return country==='Unknown'?'Location unknown':countries.of(country)??country}catch{return country}}
@@ -29,7 +28,7 @@ function VisitorCard({item,expanded}:{item:VisitorSession;expanded:boolean}){
     <summary className={s.summary}>
       <div className={s.identity}>
         <div className={s.avatar}><DeviceIcon device={item.device}/></div>
-        <div className={s.identityText}><strong>Session <span>{item.id.slice(0,8).toUpperCase()}</span></strong><span className={s.meta}>{countryName(item.country)} · {item.device}</span></div>
+        <div className={s.identityText}><strong>Session <span>{item.id.slice(0,8).toUpperCase()}</span></strong><span className={s.meta} title="Approximate network-derived city and country">{item.city?<>{item.city}, {countryName(item.country)}</>:<>{item.country==='Unknown'?'Location unavailable':countryName(item.country)+' · City unavailable'}</>}</span><span className={s.deviceMeta}>{item.device}</span></div>
       </div>
       <div className={s.metrics}>
         <div><strong>{views}</strong><span>Views</span></div>
@@ -66,15 +65,7 @@ export default function SessionView({q,result,updatedAt}:{q:Query;result:Result;
   const query=(page:number,window=q.window,filter=q.filter)=>`?window=${window}&filter=${filter}&page=${page}`
   return <main className={s.page}>
     <div className={s.shell}>
-      <div className={s.topbar}>
-        <a className={s.back} href="/admin/analytics"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="m11.5 5-5 5 5 5M7 10h9" strokeLinecap="round" strokeLinejoin="round"/></svg>Overview</a>
-        <a className={s.brand} href="/">byraju<span>.</span></a>
-        <form action="/api/analytics/auth" method="post"><input type="hidden" name="action" value="logout"/><button className={s.signout} type="submit">Sign out</button></form>
-      </div>
-      <div className={s.heading}>
-        <h1>Visitor sessions<span>.</span></h1>
-        <AutoRefresh updated={updateFormat.format(new Date(updatedAt))} zone="IST" compact/>
-      </div>
+      <AnalyticsHeader active="sessions" updatedAt={updatedAt}/>
       <section className={s.toolbar} aria-label="Session filters">
         <nav className={s.periods} aria-label="Session report period">{(['24h','7d','30d'] as const).map(v=><a key={v} href={query(1,v)} aria-current={q.window===v?'page':undefined}>{v==='24h'?'24 hours':v==='7d'?'7 days':'30 days'}</a>)}</nav>
         <form className={s.filterForm} action="/admin/analytics/sessions" method="get" data-date-form>
@@ -87,7 +78,7 @@ export default function SessionView({q,result,updatedAt}:{q:Query;result:Result;
       <div className={s.sectionHeader}><h2>Recent sessions</h2><span>{result?`${result.sessions.length} shown`:'—'} · IST{q.page>1?` · Page ${q.page}`:''}</span></div>
       {!result?<p role="alert" className={s.alert}>Session activity is temporarily unavailable. <a href={query(q.page)}>Refresh</a></p>:result.sessions.length?<div className={s.sessions}>{result.sessions.map(item=><VisitorCard key={item.id} item={item} expanded={result.sessions.length===1}/>)}</div>:<div className={s.emptyCard}><h3>No matching sessions</h3><p>Activity will appear here as visitors open your portfolio. Try a different time range or activity filter.</p></div>}
       {result&&(q.page>1||result.hasMore)&&<div className={s.pagination}>{q.page>1?<a href={query(q.page-1)}>← Previous</a>:<span/>}{result.hasMore&&q.page<500&&<a href={query(q.page+1)}>Next →</a>}</div>}
-      <details className={s.notes}><summary>About this data <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="m4 6 4 4 4-4" strokeLinecap="round"/></svg></summary><p>Sessions use short-lived random IDs, expire after 30 minutes of inactivity or 24 hours, and do not identify a person. Timestamps are server receipt times; rapid events may arrive out of order. Country is approximate; state and city remain aggregate-only. Visible time estimates exclude background tabs and are not the interval between the first and last event. Session details are available for up to 30 days. <a href="/privacy">Privacy details</a></p></details>
+      <details className={s.notes}><summary>About this data <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="m4 6 4 4 4-4" strokeLinecap="round"/></svg></summary><p>Sessions use short-lived random IDs, expire after 30 minutes of inactivity or 24 hours, and do not identify a person. Timestamps are server receipt times; rapid events may arrive out of order. City and country are approximate network-derived locations, not exact addresses. Older sessions may have no city; states remain aggregate-only. Visible time estimates exclude background tabs and are not the interval between the first and last event. Session details are available for up to 30 days. <a href="/privacy">Privacy details</a></p></details>
     </div>
   </main>
 }
