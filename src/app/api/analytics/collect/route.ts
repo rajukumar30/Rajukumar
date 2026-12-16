@@ -1,4 +1,4 @@
-import { aggregateRows, allowedOrigin, isTrackEvent } from '@/lib/analytics-model'
+import { aggregateRows, engagementRows, allowedOrigin, isTrackEvent } from '@/lib/analytics-model'
 import { recordCounts } from '@/lib/analytics-db'
 
 export const runtime = 'nodejs'
@@ -22,7 +22,7 @@ export async function POST(request: Request) {
     if (body.length > 1024) return response(413)
     const event: unknown = JSON.parse(body)
     if (!isTrackEvent(event)) return response(400)
-    await recordCounts(aggregateRows(event,request.headers))
+    await recordCounts(event.type === 'action' || event.type === 'duration' ? [] : aggregateRows(event,request.headers), engagementRows(event,request.headers))
     return response(204)
   } catch { return response(503) }
 }

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { createHash, randomBytes, scryptSync } from 'node:crypto'
-import { aggregateRows, allowedOrigin, isTrackEvent, referrerSource } from '../src/lib/analytics-model.ts'
+import { aggregateRows, engagementRows, deviceCategories, allowedOrigin, isTrackEvent, referrerSource } from '../src/lib/analytics-model.ts'
 import { configured, newSession, verifyPassword, verifySession } from '../src/lib/analytics-auth.ts'
+import { parsePeriod, csvCell } from '../src/lib/analytics-range.ts'
 const event={page:'/resume',visit:true,source:'LinkedIn'} as const
 assert(isTrackEvent(event))
 assert(!isTrackEvent({...event,page:'/admin/analytics'}))
@@ -34,3 +35,27 @@ assert(!verifySession('9999999999.'+'0'.repeat(32)+'.'+'0'.repeat(64)))
 delete process.env.ANALYTICS_SESSION_SECRET
 assert(!verifySession(session))
 console.log('PASS: event validation, referrer minimization, location sanitization, no IP data, origin checks and password/session integrity.')
+
+assert(isTrackEvent({type:'action',page:'/resume',action:'resume_download'}))
+assert(!isTrackEvent({type:'action',page:'/resume',action:'custom_url'}))
+assert(isTrackEvent({type:'duration',page:'/',seconds:30,sample:true}))
+assert(!isTrackEvent({type:'duration',page:'/',seconds:61,sample:true}))
+assert(!isTrackEvent({type:'duration',page:'/',seconds:1.5,sample:false}))
+assert(!isTrackEvent({...event,type:'unknown'}))
+assert.equal(deviceCategories('Mozilla/5.0 (Linux; Android 12; Mobile) Chrome/130.0').device,'Mobile')
+assert.equal(deviceCategories('Mozilla/5.0 (Linux; Android 12) Chrome/130.0').device,'Tablet')
+assert.equal(deviceCategories('Windows NT 10.0 Chrome/130.0 Edg/130.0').browser,'Edge')
+assert.equal(deviceCategories('iPhone CriOS/120 Mobile Safari/604').browser,'Chrome')
+assert.equal(engagementRows(event,new Headers({'user-agent':'Windows NT 10.0 Chrome/130.0','x-vercel-ip-country':'IN','x-vercel-ip-country-region':'UP'})).find(r=>r.kind==='region')?.label,'Uttar Pradesh, IN')
+assert.equal(engagementRows({type:'action',page:'/resume',action:'resume_download'},new Headers())[0].value,1)
+assert.equal(engagementRows({type:'duration',page:'/',seconds:30,sample:true},new Headers())[0].samples,1)
+assert.equal(engagementRows({type:'duration',page:'/',seconds:30,sample:false},new Headers())[0].samples,0)
+const p=parsePeriod({from:'2026-12-10',to:'2026-12-16'},'2026-12-16')
+assert.equal(p.days,7)
+assert.equal(p.previousFrom,'2026-12-03')
+assert.equal(p.previousTo,'2026-12-09')
+assert(parsePeriod({from:'2026-02-30',to:'2026-03-01'},'2026-12-16').invalid)
+assert(parsePeriod({from:'2024-01-01',to:'2026-12-16'},'2026-12-16').invalid)
+assert(parsePeriod({from:'2026-12-10',to:'2026-12-17'},'2026-12-16').invalid)
+assert.equal(csvCell('=SUM(1,2)'), `"'=SUM(1,2)"`)
+console.log('PASS: engagement types, device and region categorization, duration samples, date validation, period comparison and CSV safety.')

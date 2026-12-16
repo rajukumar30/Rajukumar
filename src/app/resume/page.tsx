@@ -31,8 +31,8 @@ export default function ResumePage() {
               <p>Raju Kumar · Software Engineer</p>
             </div>
             <div className={styles.actions}>
-              <a className={styles.secondary} href={PDF} target="_blank" rel="noopener noreferrer">Open PDF</a>
-              <a className={styles.download} href={PDF} download="Raju_Kumar_Resume.pdf">
+              <a className={styles.secondary} href={PDF} data-analytics-action="resume_open" target="_blank" rel="noopener noreferrer">Open PDF</a>
+              <a className={styles.download} href={PDF} download="Raju_Kumar_Resume.pdf" data-analytics-action="resume_download">
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M12 3v12m-4-4 4 4 4-4M4 16v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4" />
                 </svg>
@@ -46,9 +46,9 @@ export default function ResumePage() {
               <span>1 page · PDF</span>
             </div>
             <object className={styles.pdf} data={PDF + '#view=FitH'} type="application/pdf" aria-label="Raju Kumar’s resume PDF">
-              <a href={PDF} target="_blank" rel="noopener noreferrer"><img src={PREVIEW} width={1370} height={1937} alt="Resume preview. Open the PDF to read the full text and access clickable links." /></a>
+              <a href={PDF} data-analytics-action="resume_open" target="_blank" rel="noopener noreferrer"><img src={PREVIEW} width={1370} height={1937} alt="Resume preview. Open the PDF to read the full text and access clickable links." /></a>
             </object>
-            <a href={PDF} target="_blank" rel="noopener noreferrer" className={styles.mobilePreview} aria-label="Open full-size resume PDF">
+            <a href={PDF} data-analytics-action="resume_open" target="_blank" rel="noopener noreferrer" className={styles.mobilePreview} aria-label="Open full-size resume PDF">
               <img src={PREVIEW} width={1370} height={1937} alt="Raju Kumar’s single-page software engineer resume. Tap to open the full PDF." />
             </a>
           </div>

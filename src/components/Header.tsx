@@ -220,7 +220,7 @@ export default function Header({ brand, menu, cta, homeHref = "#top" }: Props) {
         <nav className="desktop-nav" aria-label="Desktop navigation">
           {menu.map(item => <a key={item.href} href={item.href}>{item.label}</a>)}
         </nav>
-        <a className="desktop-hire" href="#contact">{cta}</a>
+        <a className="desktop-hire" href="#contact" data-analytics-action="hire_me">{cta}</a>
         <button ref={burger} className="burger" type="button" aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} aria-controls="mobile-menu" onClick={toggle}>
           <span />
           <span />
@@ -245,7 +245,7 @@ export default function Header({ brand, menu, cta, homeHref = "#top" }: Props) {
           </a>
         ))}
         <div className="hm" style={cssVars({ '--k': menu.length })}>
-          <a className="btn k" href="#contact" onClick={(event) => navigate(event, '#contact')}>
+          <a className="btn k" href="#contact" data-analytics-action="hire_me" onClick={(event) => navigate(event, '#contact')}>
             {cta}
           </a>
         </div>

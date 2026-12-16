@@ -39,22 +39,22 @@ export default function Contact({ contact, links }: { contact: SiteContent['cont
         </div>
       </div>
       <div className="end-phone-panel">
-        <a className="end-phone" href={`tel:${contact.phone}`} aria-label={`Call ${contact.phone}`}>
+        <a className="end-phone" href={`tel:${contact.phone}`} data-analytics-action="phone" aria-label={`Call ${contact.phone}`}>
           {contact.phoneDisplay}
         </a>
       </div>
       <div className="end-contact-grid">
         <div className="end-group">
           <h2 className="end-label">Contact</h2>
-          <a className="end-email end-link" href={`mailto:${contact.email}`}>{contact.email}</a>
+          <a className="end-email end-link" href={`mailto:${contact.email}`} data-analytics-action="email">{contact.email}</a>
         </div>
         <div className="end-group">
           <h2 className="end-label">Socials</h2>
           <nav className="end-social" aria-label="Social profiles">
-            <a className="end-link" href={contact.linkedin} target="_blank" rel="noopener noreferrer">LinkedIn</a>
-            <a className="end-link" href={contact.github} target="_blank" rel="noopener noreferrer">GitHub</a>
-            {contact.instagram && <a className="end-link" href={contact.instagram} target="_blank" rel="noopener noreferrer">Instagram</a>}
-            {whatsappNumber && <a className="end-link" href={whatsappHref} target="_blank" rel="noopener noreferrer">WhatsApp</a>}
+            <a className="end-link" href={contact.linkedin} data-analytics-action="linkedin" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+            <a className="end-link" href={contact.github} data-analytics-action="github" target="_blank" rel="noopener noreferrer">GitHub</a>
+            {contact.instagram && <a className="end-link" href={contact.instagram} data-analytics-action="instagram" target="_blank" rel="noopener noreferrer">Instagram</a>}
+            {whatsappNumber && <a className="end-link" href={whatsappHref} data-analytics-action="whatsapp" target="_blank" rel="noopener noreferrer">WhatsApp</a>}
           </nav>
         </div>
       </div>

@@ -2,15 +2,25 @@ export const PUBLIC_PAGES = ['/', '/projects', '/resume'] as const
 export const SOURCES = ['Direct / unknown', 'LinkedIn', 'Naukri', 'Google', 'GitHub', 'Indeed', 'Bing', 'WhatsApp', 'Other external'] as const
 export type PublicPage = typeof PUBLIC_PAGES[number]
 export type Source = typeof SOURCES[number]
-export type TrackEvent = { page: PublicPage; visit: boolean; source: Source }
+export const ACTIONS = ['resume_download','resume_open','hire_me','linkedin','github','whatsapp','instagram','email','phone'] as const
+export type Action = typeof ACTIONS[number]
+export const ACTION_LABELS: Record<Action,string> = {
+  resume_download:'Resume download button', resume_open:'Open resume PDF', hire_me:'Hire Me',
+  linkedin:'LinkedIn', github:'GitHub', whatsapp:'WhatsApp', instagram:'Instagram', email:'Email', phone:'Phone',
+}
+export type ViewEvent = { type?: 'view'; page: PublicPage; visit: boolean; source: Source }
+export type TrackEvent = ViewEvent | {type:'action';page:PublicPage;action:Action} | {type:'duration';page:PublicPage;seconds:number;sample:boolean}
+export type Engagement = {kind:'device'|'region'|'browser'|'os'|'action'|'duration';bucket:string;label:string;value:number;samples:number}
 export type CountKind = 'total' | 'page' | 'city' | 'country' | 'source'
 export type Count = { kind: CountKind; bucket: string; label: string; views: number; visits: number }
 
 export function isTrackEvent(value: unknown): value is TrackEvent {
   if (!value || typeof value !== 'object') return false
   const v = value as Record<string, unknown>
-  return PUBLIC_PAGES.includes(v.page as PublicPage) &&
-    typeof v.visit === 'boolean' && SOURCES.includes(v.source as Source)
+  if (!PUBLIC_PAGES.includes(v.page as PublicPage)) return false
+  if (v.type === 'action') return ACTIONS.includes(v.action as Action)
+  if (v.type === 'duration') return typeof v.seconds === 'number' && Number.isInteger(v.seconds) && v.seconds >= 1 && v.seconds <= 60 && typeof v.sample === 'boolean'
+  return (v.type === undefined || v.type === 'view') && typeof v.visit === 'boolean' && SOURCES.includes(v.source as Source)
 }
 
 export function referrerSource(referrer: string, ownHost: string): Source {
@@ -42,7 +52,7 @@ function cleanCity(value: string | null) {
   return city.length <= 80 && /^[\p{L}\p{M}\p{N} .,'’()\-]+$/u.test(city) ? city : ''
 }
 
-export function aggregateRows(event: TrackEvent, headers: Headers): Count[] {
+export function aggregateRows(event: ViewEvent, headers: Headers): Count[] {
   const country = countryCode(headers.get('x-vercel-ip-country'))
   const rawRegion = (headers.get('x-vercel-ip-country-region') ?? '').toUpperCase()
   const region = /^[A-Z0-9]{1,3}$/.test(rawRegion) ? rawRegion : ''
@@ -71,4 +81,28 @@ export function allowedOrigin(request: Request) {
     return supplied.origin === actual.origin &&
       (process.env.NODE_ENV !== 'production' || supplied.protocol === 'https:')
   } catch { return false }
+}
+
+const INDIA_REGIONS: Record<string,string> = {
+  AN:'Andaman and Nicobar Islands', AP:'Andhra Pradesh', AR:'Arunachal Pradesh', AS:'Assam', BR:'Bihar', CH:'Chandigarh', CT:'Chhattisgarh', CG:'Chhattisgarh', DL:'Delhi', DH:'Dadra and Nagar Haveli and Daman and Diu', DN:'Dadra and Nagar Haveli and Daman and Diu', DD:'Dadra and Nagar Haveli and Daman and Diu', GA:'Goa', GJ:'Gujarat', HR:'Haryana', HP:'Himachal Pradesh', JK:'Jammu and Kashmir', JH:'Jharkhand', KA:'Karnataka', KL:'Kerala', LA:'Ladakh', LD:'Lakshadweep', MP:'Madhya Pradesh', MH:'Maharashtra', MN:'Manipur', ML:'Meghalaya', MZ:'Mizoram', NL:'Nagaland', OR:'Odisha', OD:'Odisha', PY:'Puducherry', PB:'Punjab', RJ:'Rajasthan', SK:'Sikkim', TN:'Tamil Nadu', TG:'Telangana', TS:'Telangana', TR:'Tripura', UP:'Uttar Pradesh', UT:'Uttarakhand', UK:'Uttarakhand', WB:'West Bengal'
+}
+export function deviceCategories(ua:string) {
+  const tablet = /iPad|Tablet|Kindle|Silk|Android(?!.*Mobile)|Macintosh.*Mobile/i.test(ua)
+  const device = !ua ? 'Unknown' : tablet ? 'Tablet' : /Mobile|iPhone|iPod|Android/i.test(ua) ? 'Mobile' : 'Desktop'
+  const os = /iPad|iPhone|iPod|Macintosh.*Mobile/i.test(ua) ? 'iOS / iPadOS' : /Android/i.test(ua) ? 'Android' : /CrOS/i.test(ua) ? 'ChromeOS' : /Windows/i.test(ua) ? 'Windows' : /Mac OS|Macintosh/i.test(ua) ? 'macOS' : /Linux/i.test(ua) ? 'Linux' : 'Other / unknown'
+  const browser = /Edg(?:A|iOS)?\//i.test(ua) ? 'Edge' : /OPR\/|Opera/i.test(ua) ? 'Opera' : /SamsungBrowser/i.test(ua) ? 'Samsung Internet' : /Firefox|FxiOS/i.test(ua) ? 'Firefox' : /Chrome|CriOS/i.test(ua) ? 'Chrome' : /Safari/i.test(ua) ? 'Safari' : 'Other / unknown'
+  return {device,os,browser}
+}
+export function engagementRows(event:TrackEvent, headers:Headers):Engagement[] {
+  if (event.type === 'action') return [{kind:'action',bucket:event.action,label:ACTION_LABELS[event.action],value:1,samples:0}]
+  if (event.type === 'duration') return [{kind:'duration',bucket:'all',label:'Visible time',value:event.seconds,samples:event.sample?1:0}]
+  const dimensions = deviceCategories(headers.get('user-agent')??'')
+  const country = countryCode(headers.get('x-vercel-ip-country'))
+  const code = (headers.get('x-vercel-ip-country-region')??'').toUpperCase()
+  const region = country !== 'Unknown' && /^[A-Z0-9]{1,3}$/.test(code) ? code : ''
+  const regionLabel = region ? (country === 'IN' ? INDIA_REGIONS[region] ?? region : region) + ', ' + country : 'Unknown region'
+  return [
+    ...(['device','os','browser'] as const).map(kind=>({kind,bucket:dimensions[kind],label:dimensions[kind],value:1,samples:0})),
+    {kind:'region',bucket:region?country+'-'+region:'Unknown',label:regionLabel,value:1,samples:0},
+  ]
 }
