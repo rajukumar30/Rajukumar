@@ -1066,3 +1066,11 @@ html.lanyard-drag-active body{-webkit-user-select:none;user-select:none}
   body.open .xc.now::before,
   body.open .avail i{animation-play-state:paused}
 }
+
+/* Fit the extra resume entry into compact mobile menus without changing the reveal or stagger. */
+@media(max-width:1023px) and (max-height:760px){
+  nav.menu:has(a.l:nth-of-type(6)){padding-block:calc(var(--nav-height,72px) + env(safe-area-inset-top,0px) + 6px) 10px}
+  nav.menu:has(a.l:nth-of-type(6)) a.l{font-size:clamp(21px,min(8.5vw,5.8svh),56px);line-height:1.4}
+  nav.menu:has(a.l:nth-of-type(6)) .hm{margin-top:clamp(8px,2svh,22px)!important}
+  nav.menu:has(a.l:nth-of-type(6)) .hm .btn{padding-block:clamp(10px,2svh,18px)}
+}

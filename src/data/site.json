@@ -30,6 +30,10 @@
     {
       "label": "Experience",
       "href": "#experience"
+    },
+    {
+      "label": "Resume",
+      "href": "/resume"
     }
   ],
   "cta": {
@@ -45,8 +49,8 @@
       "href": "#work"
     },
     "secondaryCta": {
-      "label": "Contact Me",
-      "href": "#contact"
+      "label": "View Resume",
+      "href": "/resume"
     },
     "reel": {
       "playLabel": "Play reel",
@@ -644,6 +648,10 @@
       {
         "label": "Technical skills",
         "href": "#skills"
+      },
+      {
+        "label": "Resume",
+        "href": "/resume"
       }
     ],
     "bigText": "byraju.",
