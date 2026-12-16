@@ -119,7 +119,7 @@ export async function processSessionEmail(id:string):Promise<number|null>{
   const entry=events.find(e=>e.kind==='view')?.page??'/'
   const location=(typeof v.location_detail==='string'?JSON.parse(v.location_detail):v.location_detail) as LocationEstimate|null
   const message=visitEmail({
-   startedAt:new Date(v.started_at),city:typeof v.city==='string'?v.city:null,country:String(v.country),region:location?location.region:v.region??null,locationStatus:location?.status,
+   startedAt:new Date(v.started_at),city:typeof v.city==='string'?v.city:null,country:String(v.country),region:location?location.region:v.region??null,locationStatus:location?.status,locationEstimate:location,
    device:String(v.device),browser:String(v.browser),os:String(v.os),page:entry,source:v.source as Source,todaySessions:Number(v.today_sessions),
    summary:{final,checkpoint:decision.checkpoint,lastActivity:observed,visibleSeconds:Number(v.visible_seconds),events,activity:(typeof v.activity==='string'?JSON.parse(v.activity):v.activity) as RecordedActivity[],activityCapped:Number(v.activity_count)>=477}
   },id)

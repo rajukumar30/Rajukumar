@@ -1,6 +1,6 @@
 import { ACTION_LABELS, ACTIONS, type Action, type PublicPage, type Source } from './analytics-model.ts'
 
-import {locationStatusLabel,type LocationStatus} from './analytics-location-model.ts'
+import {reportLocation,type LocationEstimate,type LocationStatus} from './analytics-location-model.ts'
 import {visitReference,reportReference} from './analytics-visit-reference.ts'
 import {activityLabel,activitySummaryRows,type RecordedActivity} from './analytics-activity.ts'
 
@@ -10,6 +10,7 @@ type VisitDetails = {
   country: string
   region: string | null
   locationStatus?:LocationStatus
+  locationEstimate?:LocationEstimate|null
   device: string
   browser: string
   os: string
@@ -35,10 +36,11 @@ export function visitEmail(v:VisitDetails,sessionId:string){
   const started=new Date(v.startedAt)
   const date=new Intl.DateTimeFormat('en-IN',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Kolkata'}).format(started)
   const time=new Intl.DateTimeFormat('en-IN',{hour:'numeric',minute:'2-digit',second:'2-digit',hour12:true,timeZone:'Asia/Kolkata'}).format(started)+' IST'
-  const country=countryName(v.country)
-  const city=v.city||'Not available'
-  const region=v.region||'Not available'
-  const locationStatus=locationStatusLabel(v.locationStatus)
+  const report=reportLocation(v.locationEstimate,{country:v.country,city:v.city,region:v.region},v.locationStatus)
+  const country=countryName(report.country)
+  const city=report.city||'Not available'
+  const region=report.region||'Not available'
+  const locationStatus=report.reliability
   const page=pageNames[v.page]
   const count=Number.isSafeInteger(v.todaySessions)&&v.todaySessions>=0?v.todaySessions.toLocaleString('en-IN'):'—'
   const source=v.source==='Direct / unknown'?'Direct / unreported':v.source
@@ -50,9 +52,9 @@ export function visitEmail(v:VisitDetails,sessionId:string){
   const views=summary?.events.filter(e=>e.kind==='view')??[]
   const clicks=summary?.events.filter(e=>e.kind==='action')??[]
   // Keep the subject short and safe even for a malformed legacy location.
-  const location=(v.city||v.region||(country==='Not available'?'':country)).replace(/[\p{C}\p{Zl}\p{Zp}|]/gu,' ').replace(/\s+/g,' ').trim().slice(0,36)
+  const location=(report.city||report.region||(country==='Not available'?'':country)).replace(/[\p{C}\p{Zl}\p{Zp}|]/gu,' ').replace(/\s+/g,' ').trim().slice(0,36)
   const subjectParts=['[byraju.] Visit #'+reference,summary?(summary.final?'Final':summary.checkpoint*10+'-min update'):'New visit']
-  if(location)subjectParts.push(location+' (est.)')
+  if(location)subjectParts.push(location+(report.fallback?' (unverified)':' (est.)'))
   else subjectParts.push('Location unknown')
   if(summary?.final)subjectParts.push(duration(summary.visibleSeconds)+' visible',clicks.length+' '+(clicks.length===1?'click':'clicks'),'Report #'+reportReference(sessionId,summary.lastActivity))
   const subject=subjectParts.join(' | ')
@@ -81,6 +83,7 @@ export function visitEmail(v:VisitDetails,sessionId:string){
     'State / region (approximate): '+region,
     'Country: '+country,
     'Location reliability: '+locationStatus,
+    'Displayed location: '+report.basis,
     'Reference: https://db-ip.com',
     'Device: '+v.device,
     'Browser: '+v.browser,
@@ -116,7 +119,7 @@ ${summary?section('Click activity',actionCounts.length?actionCounts.map(([k,val]
 ${activityRows.length?section('Engagement details',activityRows.map(([k,val])=>row(k,val)).join('')):''}
 ${summary?section('Activity timeline (IST)',timeline.length?timeline.map(([k,val])=>compactRow(k,val)).join(''):row('Activity','None recorded')):''}
 ${limitNote?section('Recording limit',row('Note',limitNote)):''}
-${section('Location · approximate',row('City',city)+row('State / region',region)+row('Country',country)+row('Location reliability',locationStatus)+row('Data reference','DB-IP City Lite'))}
+${section('Location · approximate',row('City',city)+row('State / region',region)+row('Country',country)+row('Location reliability',locationStatus)+row('Displayed location',report.basis)+row('Data reference','DB-IP City Lite'))}
 ${section('Device & browser',row('Device',v.device)+row('Browser',v.browser)+row('Operating system',v.os))}
 </table></td></tr>
 <tr><td style="padding:25px 22px 20px;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td align="center" bgcolor="#e6332c" style="border-radius:9px;background:#e6332c;"><a href="${dashboard}" style="display:block;padding:15px 16px;font-weight:700;font-size:15px;line-height:20px;color:#ffffff;text-decoration:none;">View visitor activity &rarr;</a></td></tr></table><p class="muted" style="margin:15px 0 0;color:#666666;font-size:12px;line-height:19px;">${escapeHtml(privacy)}</p></td></tr>

@@ -4,7 +4,7 @@ import type { VisitorSession } from '@/lib/analytics-session-db'
 import type { SessionFilter } from '@/lib/analytics-session'
 import { SESSION_FILTERS } from '@/lib/analytics-session'
 import { ACTION_LABELS, type Action } from '@/lib/analytics-model'
-import {locationStatusLabel} from '@/lib/analytics-location-model'
+import {reportLocation} from '@/lib/analytics-location-model'
 import {activityLabel,activitySummaryRows,ACTIVITY_CAP,BATCH_CAP} from '@/lib/analytics-activity'
 import AnalyticsHeader from '../AnalyticsHeader'
 import s from './sessions.module.css'
@@ -25,6 +25,7 @@ function DeviceIcon({device}:{device:string}){
   </svg>
 }
 function VisitorCard({item,expanded}:{item:VisitorSession;expanded:boolean}){
+  const location=reportLocation(item.location,{country:item.country,city:item.city,region:null})
   const views=item.events.filter(e=>e.kind==='view').length
   const clicks=item.events.filter(e=>e.kind==='action')
   const activityRows=activitySummaryRows(item.activity)
@@ -37,7 +38,7 @@ function VisitorCard({item,expanded}:{item:VisitorSession;expanded:boolean}){
     <summary className={s.summary}>
       <div className={s.identity}>
         <div className={s.avatar}><DeviceIcon device={item.device}/></div>
-        <div className={s.identityText}><strong>Visit <span>#{visitReference(item.id)}</span></strong><span className={s.meta} title="Approximate network-derived city and country">{[item.city,item.location?.region,item.country==='Unknown'?null:countryName(item.country)].filter(Boolean).join(', ')||'Location unavailable'}</span><span className={s.deviceMeta}>{item.device}</span></div>
+        <div className={s.identityText}><strong>Visit <span>#{visitReference(item.id)}</span></strong><span className={s.meta} title="Approximate network-derived city and country">{[location.city,location.region,location.country==='Unknown'?null:countryName(location.country)].filter(Boolean).join(', ')||'Location unavailable'}{location.fallback?' (unverified)':''}</span><span className={s.deviceMeta}>{item.device}</span></div>
       </div>
       <div className={s.metrics}>
         <div><strong>{views}</strong><span>Views</span></div>
@@ -49,7 +50,7 @@ function VisitorCard({item,expanded}:{item:VisitorSession;expanded:boolean}){
       <div className={s.disclosure}><span className={s.showTimeline}>View activity</span><span className={s.hideTimeline}>Hide activity</span><span className={s.eventCount}>{timeline.length} {timeline.length===1?'event':'events'}</span><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="m4 6 4 4 4-4" strokeLinecap="round" strokeLinejoin="round"/></svg></div>
     </summary>
     <div className={s.details}>
-      <h3>Location estimate</h3><dl className={s.activityDetails}><div><dt>City</dt><dd>{item.city??'Not available'}</dd></div><div><dt>State / region</dt><dd>{item.location?.region??'Not available'}</dd></div><div><dt>Country</dt><dd>{countryName(item.country)}</dd></div><div><dt>Source agreement</dt><dd>{locationStatusLabel(item.location?.status)}</dd></div></dl>
+      <h3>Location estimate</h3><dl className={s.activityDetails}><div><dt>City</dt><dd>{location.city??'Not available'}</dd></div><div><dt>State / region</dt><dd>{location.region??'Not available'}</dd></div><div><dt>Country</dt><dd>{location.country==='Unknown'?'Not available':countryName(location.country)}</dd></div><div><dt>Source agreement</dt><dd>{location.reliability}</dd></div><div><dt>Displayed location</dt><dd>{location.basis}</dd></div></dl>
       <section className={s.emailHistory} aria-label="Email report history">
         <div className={s.detailHeader}><h3>Email report history</h3><span>{item.emailReportCount} recorded · IST</span></div>
         <p className={s.started}>Provider acceptance does not confirm inbox delivery. Reports before this history feature are not backfilled.</p>
@@ -100,7 +101,7 @@ export default function SessionView({q,result,updatedAt}:{q:Query;result:Result;
       <div className={s.sectionHeader}><h2>Recent sessions</h2><span>{result?`${result.sessions.length} shown`:'—'} · IST{q.page>1?` · Page ${q.page}`:''}</span></div>
       {!result?<p role="alert" className={s.alert}>Session activity is temporarily unavailable. <a href={query(q.page)}>Refresh</a></p>:result.sessions.length?<div className={s.sessions}>{result.sessions.map(item=><VisitorCard key={item.id} item={item} expanded={result.sessions.length===1}/>)}</div>:<div className={s.emptyCard}><h3>No matching sessions</h3><p>Activity will appear here as visitors open your portfolio. Try a different time range or activity filter.</p></div>}
       {result&&(q.page>1||result.hasMore)&&<div className={s.pagination}>{q.page>1?<a href={query(q.page-1)}>← Previous</a>:<span/>}{result.hasMore&&q.page<500&&<a href={query(q.page+1)}>Next →</a>}</div>}
-      <details className={s.notes}><summary>About this data <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="m4 6 4 4 4-4" strokeLinecap="round"/></svg></summary><p>Sessions use short-lived random IDs, expire after 30 minutes of inactivity or 24 hours, and do not identify a person. Page/click timestamps are server receipt times. Detailed events use bounded offsets within a batch; timings and ordering are estimates. A project view means a card was visible for about one second; active means visible with input in the last 30 seconds. Background time is measured only if the tab returns before session expiry. Locations are approximate network estimates, not exact addresses. New sessions compare Vercel with DB-IP City Lite and show only the most specific supported area when estimates disagree. Older sessions have no source-agreement result. <a href="https://db-ip.com" target="_blank" rel="noreferrer">IP Geolocation by DB-IP</a>. Visible time estimates exclude background tabs and are not the interval between the first and last event. Session details are available for up to 30 days. <a href="/privacy">Privacy details</a></p></details>
+      <details className={s.notes}><summary>About this data <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="m4 6 4 4 4-4" strokeLinecap="round"/></svg></summary><p>Sessions use short-lived random IDs, expire after 30 minutes of inactivity or 24 hours, and do not identify a person. Page/click timestamps are server receipt times. Detailed events use bounded offsets within a batch; timings and ordering are estimates. A project view means a card was visible for about one second; active means visible with input in the last 30 seconds. Background time is measured only if the tab returns before session expiry. Locations are approximate network estimates, not exact addresses. New sessions compare Vercel with DB-IP City Lite. If they disagree, the private detail can retain one clearly labeled unverified estimate; aggregate statistics use only the most specific corroborated area. Older sessions have no source-agreement result. <a href="https://db-ip.com" target="_blank" rel="noreferrer">IP Geolocation by DB-IP</a>. Visible time estimates exclude background tabs and are not the interval between the first and last event. Session details are available for up to 30 days. <a href="/privacy">Privacy details</a></p></details>
     </div>
   </main>
 }

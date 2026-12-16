@@ -42,7 +42,13 @@ export async function recordSession(id:string,event:TrackEvent,headers:Headers,r
         last_seen=GREATEST(sessions.last_seen,EXCLUDED.last_seen),
         city=CASE WHEN sessions.location_detail IS NULL AND EXCLUDED.location_detail IS NOT NULL THEN EXCLUDED.city ELSE sessions.city END,
         country=CASE WHEN sessions.location_detail IS NULL AND EXCLUDED.location_detail IS NOT NULL THEN EXCLUDED.country ELSE sessions.country END,
-        location_detail=COALESCE(sessions.location_detail,EXCLUDED.location_detail),
+        location_detail=CASE
+          WHEN sessions.location_detail IS NULL THEN EXCLUDED.location_detail
+          WHEN NOT (sessions.location_detail ? 'displayEstimate')
+            AND EXCLUDED.location_detail ? 'displayEstimate'
+            AND sessions.location_detail=(EXCLUDED.location_detail-'displayEstimate')
+          THEN EXCLUDED.location_detail
+          ELSE sessions.location_detail END,
         visible_seconds=LEAST(86400,sessions.visible_seconds+EXCLUDED.visible_seconds),
         event_count=sessions.event_count+EXCLUDED.event_count
       WHERE sessions.started_at>now()-interval '24 hours'

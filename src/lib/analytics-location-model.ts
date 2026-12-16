@@ -3,7 +3,9 @@ import { approximateCity, approximateRegion, countryCode, cleanCity } from './an
 
 export type NetworkLocation = {country:string;city:string|null;region:string|null;regionCode:string}
 export type LocationStatus = 'city-match'|'region-match'|'country-match'|'country-conflict'|'vercel-only'|'dbip-only'|'unavailable'
-export type LocationEstimate = NetworkLocation & {status:LocationStatus}
+export type DisplayEstimate = NetworkLocation & {source:'vercel'|'dbip'}
+export type LocationEstimate = NetworkLocation & {status:LocationStatus;displayEstimate?:DisplayEstimate}
+type ReportLocation=Pick<NetworkLocation,'country'|'city'|'region'>
 const norm=(s:string|null)=>s?.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')??''
 const regions=new Map(allCountries.map(([,code,items])=>[String(code),items]))
 const regionAlias:Record<string,string>={orissa:'odisha',pondicherry:'puducherry',nctofdelhi:'delhi',nationalcapitalterritoryofdelhi:'delhi',uttaranchal:'uttarakhand',jammuandkashmir:'jammuandkashmir'}
@@ -28,20 +30,30 @@ export function vercelLocation(headers:Headers):NetworkLocation{
   return sourceLocation(country,approximateCity(headers),code,label)
 }
 
+// Keep corroborated fields for aggregate analytics. The owner report may show
+// one coherent, explicitly unverified network estimate rather than empty rows.
+function preserveEstimate(resolved:LocationEstimate,a:NetworkLocation,b:NetworkLocation):LocationEstimate{
+  const useSecondary=a.country===b.country&&(!a.city&&Boolean(b.city)||!a.city&&!a.region&&Boolean(b.region))
+  const estimate=useSecondary?b:a
+  const helps=estimate.country!==resolved.country||Boolean(estimate.city&&!resolved.city)||Boolean(estimate.region&&!resolved.region)
+  if(!helps)return resolved
+  return {...resolved,displayEstimate:{...estimate,source:useSecondary?'dbip':'vercel'}}
+}
+
 export function reconcileLocation(a:NetworkLocation,b:NetworkLocation|null):LocationEstimate {
   if(a.country==='Unknown'&&(!b||b.country==='Unknown'))return {...blank,status:'unavailable'}
   if(!b||b.country==='Unknown')return {...a,status:'vercel-only'}
   if(a.country==='Unknown')return {...b,status:'dbip-only'}
-  if(a.country!==b.country)return {...blank,status:'country-conflict'}
+  if(a.country!==b.country)return preserveEstimate({...blank,status:'country-conflict'},a,b)
   const sameRegion=Boolean((a.regionCode&&b.regionCode&&a.regionCode===b.regionCode)||
     (a.region&&b.region&&regionKey(a.region,a.country)===regionKey(b.region,b.country)))
   const comparableRegion=Boolean(a.region&&b.region)
   const sameCity=Boolean(a.city&&b.city&&norm(a.city)===norm(b.city))
   if(sameCity&&(!comparableRegion||sameRegion)){
-    return {country:a.country,city:a.city,region:sameRegion?a.region:null,regionCode:sameRegion?(a.regionCode||b.regionCode):'',status:'city-match'}
+    return preserveEstimate({country:a.country,city:a.city,region:sameRegion?a.region:null,regionCode:sameRegion?(a.regionCode||b.regionCode):'',status:'city-match'},a,b)
   }
-  if(sameRegion)return {country:a.country,city:null,region:a.region,regionCode:a.regionCode||b.regionCode,status:'region-match'}
-  return {country:a.country,city:null,region:null,regionCode:'',status:'country-match'}
+  if(sameRegion)return preserveEstimate({country:a.country,city:null,region:a.region,regionCode:a.regionCode||b.regionCode,status:'region-match'},a,b)
+  return preserveEstimate({country:a.country,city:null,region:null,regionCode:'',status:'country-match'},a,b)
 }
 export const locationStatusLabel=(status:LocationStatus|null|undefined):string=>{
   switch(status){
@@ -54,4 +66,20 @@ export const locationStatusLabel=(status:LocationStatus|null|undefined):string=>
     case 'unavailable':return 'Network location unavailable'
     default:return 'Older single-source estimate'
   }
+}
+
+// Use the same presentation for private emails and the admin session view.
+// Older conflict records did not retain the discarded estimate.
+export function reportLocation(estimate:LocationEstimate|null|undefined,legacy:ReportLocation,status?:LocationStatus){
+  const v=estimate?.displayEstimate??estimate??legacy
+  const resolvedStatus=estimate?.status??status
+  const reliability=locationStatusLabel(resolvedStatus)
+  const preferred=estimate?.displayEstimate?.source
+  const basis=preferred==='vercel'?'Vercel network estimate (unverified)':preferred==='dbip'?'DB-IP network estimate (unverified)':
+    resolvedStatus==='vercel-only'?'Vercel network estimate (unverified)':
+    resolvedStatus==='dbip-only'?'DB-IP network estimate (unverified)':
+    resolvedStatus==='country-conflict'?'Earlier disagreement; source estimate not retained':
+    resolvedStatus==='unavailable'?'No available estimate':
+    resolvedStatus?'Corroborated fields only (not physical location verification)':'Earlier network estimate'
+  return {country:v.country,city:v.city,region:v.region,reliability,basis,fallback:Boolean(preferred)}
 }
