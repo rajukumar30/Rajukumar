@@ -69,7 +69,7 @@ export async function processSessionEmail(id:string):Promise<number|null>{
   WHERE s.session_id=${id}::uuid AND s.started_at>=p.enabled_at AND s.started_at>now()-interval '25 hours'
  `
  const v=rows[0];if(!v)return null
- const ms=(x:unknown)=>new Date(String(x)).getTime()
+ const ms=(x:unknown)=>x instanceof Date?x.getTime():new Date(String(x)).getTime()
  const decision=summaryDecision({started:ms(v.started_at),lastSeen:ms(v.last_seen),leave:v.leave_at?ms(v.leave_at):null,lastCheckpoint:Number(v.last_checkpoint),finalSeen:v.final_seen?ms(v.final_seen):null,now:ms(v.server_now)})
  if(decision.kind==='stop')return null
  if(decision.kind==='wait')return decision.nextMs
