@@ -99,7 +99,12 @@ export async function processSessionEmail(id:string):Promise<number|null>{
   ), quota AS (
    INSERT INTO portfolio_analytics.visit_alert_quota(day,attempted)
    SELECT (now() AT TIME ZONE 'UTC')::date,1 FROM claim
-   ON CONFLICT(day) DO UPDATE SET attempted=visit_alert_quota.attempted+1 WHERE visit_alert_quota.attempted<${final?VISIT_ALERT_LIMIT:60} RETURNING day
+   ON CONFLICT(day) DO UPDATE SET attempted=visit_alert_quota.attempted+1 WHERE visit_alert_quota.attempted<${final?VISIT_ALERT_LIMIT:60} RETURNING day,attempted
+  ), reference AS (
+   INSERT INTO portfolio_analytics.session_email_refs(session_id,reference_day,visit_number)
+   SELECT claim.session_id,quota.day,quota.attempted FROM claim CROSS JOIN quota
+   ON CONFLICT(session_id) DO UPDATE SET visit_number=session_email_refs.visit_number
+   RETURNING reference_day,visit_number
   ), recorded AS (
    INSERT INTO portfolio_analytics.session_email_reports(session_id,report_key,kind,checkpoint,observed_at,quota_day,status,completed_at)
    SELECT session_id,${key},${final?'final':'checkpoint'},${decision.checkpoint},${observed}::timestamptz,
@@ -107,7 +112,9 @@ export async function processSessionEmail(id:string):Promise<number|null>{
     CASE WHEN EXISTS(SELECT 1 FROM quota) THEN NULL ELSE now() END
    FROM claim RETURNING session_id
   )
-  SELECT (SELECT count(*) FROM recorded) AS claimed,(SELECT day::text FROM quota) AS day
+  SELECT (SELECT count(*) FROM recorded) AS claimed,(SELECT day::text FROM quota) AS day,
+   (SELECT attempted FROM quota) AS report_number,(SELECT reference_day::text FROM reference) AS reference_day,
+   (SELECT visit_number FROM reference) AS visit_number
  `
  if(!Number(reservation[0]?.claimed))return 15_000
  if(!reservation[0]?.day)return final?null:decision.nextMs
@@ -122,7 +129,10 @@ export async function processSessionEmail(id:string):Promise<number|null>{
    startedAt:new Date(v.started_at),city:typeof v.city==='string'?v.city:null,country:String(v.country),region:location?location.region:v.region??null,locationStatus:location?.status,locationEstimate:location,
    device:String(v.device),browser:String(v.browser),os:String(v.os),page:entry,source:v.source as Source,todaySessions:Number(v.today_sessions),
    summary:{final,checkpoint:decision.checkpoint,lastActivity:observed,visibleSeconds:Number(v.visible_seconds),events,activity:(typeof v.activity==='string'?JSON.parse(v.activity):v.activity) as RecordedActivity[],activityCapped:Number(v.activity_count)>=477}
-  },id)
+  },id,{
+   visit:{day:String(reservation[0].reference_day),number:Number(reservation[0].visit_number)},
+   report:{day:String(reservation[0].day),number:Number(reservation[0].report_number)}
+  })
   subject=message.subject
   contactedProvider=true
   const result=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':'portfolio-summary-'+id+'-'+key},body:JSON.stringify({from:analyticsSender(process.env.ANALYTICS_RESET_FROM!),to:[process.env.ANALYTICS_OWNER_EMAIL],...message}),cache:'no-store',signal:AbortSignal.timeout(10000)})

@@ -1,5 +1,5 @@
 import {emailReportStatusLabel} from '@/lib/analytics-email-report'
-import {visitReference} from '@/lib/analytics-visit-reference'
+import {visitReference,formatShortNumber,formatShortReference} from '@/lib/analytics-visit-reference'
 import type { VisitorSession } from '@/lib/analytics-session-db'
 import type { SessionFilter } from '@/lib/analytics-session'
 import { SESSION_FILTERS } from '@/lib/analytics-session'
@@ -38,7 +38,7 @@ function VisitorCard({item,expanded}:{item:VisitorSession;expanded:boolean}){
     <summary className={s.summary}>
       <div className={s.identity}>
         <div className={s.avatar}><DeviceIcon device={item.device}/></div>
-        <div className={s.identityText}><strong>Visit <span>#{visitReference(item.id)}</span></strong><span className={s.meta} title="Approximate network-derived city and country">{[location.city,location.region,location.country==='Unknown'?null:countryName(location.country)].filter(Boolean).join(', ')||'Location unavailable'}{location.fallback?' (unverified)':''}</span><span className={s.deviceMeta}>{item.device}</span></div>
+        <div className={s.identityText}><strong>Visit <span>#{item.shortReference?formatShortNumber(item.shortReference.number):visitReference(item.id)}</span></strong><span className={s.meta} title="Approximate network-derived city and country">{[location.city,location.region,location.country==='Unknown'?null:countryName(location.country)].filter(Boolean).join(', ')||'Location unavailable'}{location.fallback?' (unverified)':''}</span><span className={s.deviceMeta}>{item.device}{item.shortReference?' · '+item.shortReference.day+' UTC':''}</span></div>
       </div>
       <div className={s.metrics}>
         <div><strong>{views}</strong><span>Views</span></div>
@@ -50,6 +50,7 @@ function VisitorCard({item,expanded}:{item:VisitorSession;expanded:boolean}){
       <div className={s.disclosure}><span className={s.showTimeline}>View activity</span><span className={s.hideTimeline}>Hide activity</span><span className={s.eventCount}>{timeline.length} {timeline.length===1?'event':'events'}</span><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="m4 6 4 4 4-4" strokeLinecap="round" strokeLinejoin="round"/></svg></div>
     </summary>
     <div className={s.details}>
+      {item.shortReference&&<p className={s.started}>Visit {formatShortReference(item.shortReference)} · Full reference #{visitReference(item.id)}</p>}
       <h3>Location estimate</h3><dl className={s.activityDetails}><div><dt>City</dt><dd>{location.city??'Not available'}</dd></div><div><dt>State / region</dt><dd>{location.region??'Not available'}</dd></div><div><dt>Country</dt><dd>{location.country==='Unknown'?'Not available':countryName(location.country)}</dd></div><div><dt>Source agreement</dt><dd>{location.reliability}</dd></div><div><dt>Displayed location</dt><dd>{location.basis}</dd></div></dl>
       <section className={s.emailHistory} aria-label="Email report history">
         <div className={s.detailHeader}><h3>Email report history</h3><span>{item.emailReportCount} recorded · IST</span></div>

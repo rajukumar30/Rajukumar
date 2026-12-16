@@ -1,7 +1,7 @@
 import { ACTION_LABELS, ACTIONS, type Action, type PublicPage, type Source } from './analytics-model.ts'
 
 import {reportLocation,type LocationEstimate,type LocationStatus} from './analytics-location-model.ts'
-import {visitReference,reportReference} from './analytics-visit-reference.ts'
+import {visitReference,reportReference,formatShortNumber,formatShortReference,type ShortReportReference} from './analytics-visit-reference.ts'
 import {activityLabel,activitySummaryRows,type RecordedActivity} from './analytics-activity.ts'
 
 type VisitDetails = {
@@ -32,7 +32,7 @@ export function analyticsSender(verifiedSender:string){
   const email=verifiedSender.match(/<([^<>]+)>\s*$/)?.[1]?.trim()??verifiedSender.trim()
   return /^[^\s<>@]+@[^\s<>@]+$/.test(email)?'byraju Analytics <'+email+'>':verifiedSender
 }
-export function visitEmail(v:VisitDetails,sessionId:string){
+export function visitEmail(v:VisitDetails,sessionId:string,short?:ShortReportReference){
   const started=new Date(v.startedAt)
   const date=new Intl.DateTimeFormat('en-IN',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Kolkata'}).format(started)
   const time=new Intl.DateTimeFormat('en-IN',{hour:'numeric',minute:'2-digit',second:'2-digit',hour12:true,timeZone:'Asia/Kolkata'}).format(started)+' IST'
@@ -53,10 +53,18 @@ export function visitEmail(v:VisitDetails,sessionId:string){
   const clicks=summary?.events.filter(e=>e.kind==='action')??[]
   // Keep the subject short and safe even for a malformed legacy location.
   const location=(report.city||report.region||(country==='Not available'?'':country)).replace(/[\p{C}\p{Zl}\p{Zp}|]/gu,' ').replace(/\s+/g,' ').trim().slice(0,36)
-  const subjectParts=['[byraju.] Visit #'+reference,summary?(summary.final?'Final':summary.checkpoint*10+'-min update'):'New visit']
+  const reportType=summary?(summary.final?'Final':summary.checkpoint*10+'-min update'):'New visit'
+  const shortVisit=short?formatShortReference(short.visit):null
+  const shortReport=short?formatShortReference(short.report):null
+  const subjectParts=short?['[byraju.] Visit #'+formatShortNumber(short.visit.number),short.visit.day+' UTC',
+    reportType+' #'+formatShortNumber(short.report.number)+(short.report.day!==short.visit.day?' · '+short.report.day+' UTC':'')]:
+    ['[byraju.] Visit #'+reference,reportType]
   if(location)subjectParts.push(location+(report.fallback?' (unverified)':' (est.)'))
   else subjectParts.push('Location unknown')
-  if(summary?.final)subjectParts.push(duration(summary.visibleSeconds)+' visible',clicks.length+' '+(clicks.length===1?'click':'clicks'),'Report #'+reportReference(sessionId,summary.lastActivity))
+  if(summary?.final){
+    subjectParts.push(duration(summary.visibleSeconds)+' visible',clicks.length+' '+(clicks.length===1?'click':'clicks'))
+    if(!short)subjectParts.push('Report #'+reportReference(sessionId,summary.lastActivity))
+  }
   const subject=subjectParts.join(' | ')
   const pageCounts=Object.entries(pageNames).map(([path,name])=>[name,String(views.filter(e=>e.page===path).length)] as [string,string]).filter(([,n])=>n!=='0')
   const actionCounts=ACTIONS.map(action=>[ACTION_LABELS[action],String(clicks.filter(e=>e.action===action).length)] as [string,string]).filter(([,n])=>n!=='0')
@@ -72,6 +80,7 @@ export function visitEmail(v:VisitDetails,sessionId:string){
     ['Estimated visible time',duration(summary.visibleSeconds)],['Page views',String(views.length)],['Clicks',String(clicks.length)],
     ['Entry page',page+' ('+v.page+')'],['Traffic source',source]
   ]:[['Visit reference','#'+reference],['Page opened',page+' ('+v.page+')'],['Traffic source',source]]
+  if(shortVisit&&shortReport)details.unshift(['Visit number',shortVisit],['Report number',shortReport])
   const status=summary?(summary.final?'Estimated departure summary · based on last activity':summary.checkpoint*10+' minute checkpoint · activity so far'):''
 
   const privacy='Location is a network estimate and may differ from the visitor’s actual city. Sessions are anonymous browser-tab visits, not unique people. Departure and visible time are estimates; a visitor may resume the session.'

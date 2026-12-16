@@ -265,3 +265,22 @@ assert.equal(aggregateRows(event,new Headers(),countryConflict).find(x=>x.kind==
 assert.equal(engagementRows(event,new Headers(),countryConflict).find(x=>x.kind==='region')?.label,'Unknown region')
 assert(JSON.stringify(countryConflict).length<1024)
 console.log('PASS: country/city disagreement preserves a labeled display estimate, conservative aggregates, legacy and email rendering.')
+
+import {formatShortNumber,formatShortReference} from '../src/lib/analytics-visit-reference.ts'
+assert.equal(formatShortNumber(1),'001')
+assert.equal(formatShortNumber(80),'080')
+assert.throws(()=>formatShortNumber(1000))
+assert.throws(()=>formatShortNumber(0))
+const smallVisit={day:'2026-12-16',number:7}
+const shortUpdate=visitEmail({...emailFixture,summary:{...summaryFixture,final:false,checkpoint:1}},first,{visit:smallVisit,report:{day:'2026-12-16',number:9}})
+const shortFinal=visitEmail({...emailFixture,summary:summaryFixture},first,{visit:smallVisit,report:{day:'2026-12-16',number:10}})
+const nextDayFinal=visitEmail({...emailFixture,summary:summaryFixture},first,{visit:smallVisit,report:{day:'2026-12-17',number:10}})
+const differentVisit=visitEmail({...emailFixture,summary:summaryFixture},second,{visit:{day:'2026-12-17',number:7},report:{day:'2026-12-17',number:10}})
+assert(shortUpdate.subject.includes('Visit #007 | 2026-12-16 UTC | 10-min update #009'))
+assert(shortFinal.subject.includes('Visit #007 | 2026-12-16 UTC | Final #010'))
+assert(nextDayFinal.subject.includes('Final #010 · 2026-12-17 UTC'))
+assert.equal(new Set([shortUpdate,shortFinal,nextDayFinal,differentVisit].map(x=>x.subject)).size,4)
+assert(!shortFinal.subject.includes(visitReference(first)))
+assert(shortFinal.text.includes('Visit number: '+formatShortReference(smallVisit)))
+assert(shortFinal.text.includes('Visit reference: #'+visitReference(first)))
+console.log('PASS: 3-digit visit and report numbers, stable daily visit reference, UTC rollover and no long subject identifier.')
