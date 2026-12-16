@@ -1,0 +1,28 @@
+import { aggregateRows, allowedOrigin, isTrackEvent } from '@/lib/analytics-model'
+import { recordCounts } from '@/lib/analytics-db'
+
+export const runtime = 'nodejs'
+export const dynamic = 'force-dynamic'
+
+function response(status: number) {
+  return new Response(null, { status, headers:{'Cache-Control':'no-store'} })
+}
+
+export async function POST(request: Request) {
+  if (!allowedOrigin(request)) return response(403)
+  if (process.env.VERCEL_ENV && process.env.VERCEL_ENV !== 'production') return response(204)
+  if (request.headers.get('sec-gpc') === '1' || request.headers.get('dnt') === '1') return response(204)
+  const agent = request.headers.get('user-agent') ?? ''
+  if (!agent || /bot\b|crawler|spider|headless|curl\/|wget\/|preview|facebookexternalhit/i.test(agent)) return response(204)
+  if (!request.headers.get('content-type')?.startsWith('application/json')) return response(415)
+  const length = Number(request.headers.get('content-length') ?? 0)
+  if (length > 1024) return response(413)
+  try {
+    const body = await request.text()
+    if (body.length > 1024) return response(413)
+    const event: unknown = JSON.parse(body)
+    if (!isTrackEvent(event)) return response(400)
+    await recordCounts(aggregateRows(event,request.headers))
+    return response(204)
+  } catch { return response(503) }
+}

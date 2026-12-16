@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next'
 import './globals.css'
+import TrafficAnalytics from '@/components/TrafficAnalytics'
 import { getSite, getTheme } from '@/lib/content'
 import { themeToCss } from '@/lib/theme'
 
@@ -78,7 +79,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           </symbol>
         </svg>
         {children}
+        <TrafficAnalytics />
       </body>
     </html>
   )
 }
+

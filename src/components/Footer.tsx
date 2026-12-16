@@ -24,8 +24,9 @@ export default function Footer({ footer }: { footer: SiteContent['footer'] }) {
       </div>
       <div className="end-credit">
         <p>{footer.copyright}</p>
-        <p>Customized &amp; developed by me.</p>
+        <p>Customized &amp; developed by me. <a href="/privacy" style={{ textDecoration: "underline", textUnderlineOffset: 3 }}>Privacy</a></p>
       </div>
     </div>
   )
 }
+
