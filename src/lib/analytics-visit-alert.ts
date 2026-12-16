@@ -1,6 +1,7 @@
 import { neon } from '@neondatabase/serverless'
 import { tokenDigest } from './analytics-auth'
-import type { ViewEvent } from './analytics-model'
+import { type ViewEvent, type approximateRegion } from './analytics-model'
+import { analyticsSender, visitEmail } from './analytics-visit-email'
 
 export const VISIT_ALERT_LIMIT=80
 const db=()=>neon(process.env.ANALYTICS_DATABASE_URL!)
@@ -22,7 +23,7 @@ export async function setVisitAlerts(token:string,enabled:boolean){
       WHERE s.token_hash=${tokenDigest(token,'session')} AND s.revoked_at IS NULL AND s.expires_at>now()) RETURNING enabled`
   return r.length===1
 }
-export async function notifyNewVisit(id:string,event:ViewEvent){
+export async function notifyNewVisit(id:string,event:ViewEvent,context:{region:ReturnType<typeof approximateRegion>;browser:string;os:string}){
   if(!visitDeliveryConfigured())return
   const sql=db()
   // Claim once per session and reserve a global daily slot in one statement.
@@ -42,19 +43,26 @@ export async function notifyNewVisit(id:string,event:ViewEvent){
       ON CONFLICT(day) DO UPDATE SET attempted=visit_alert_quota.attempted+1
       WHERE visit_alert_quota.attempted<${VISIT_ALERT_LIMIT} RETURNING day
     )
-    SELECT r.day::text AS day,s.city,s.country,s.device,s.started_at
+    SELECT r.day::text AS day,s.city,s.country,s.device,s.started_at,
+      (SELECT count(*) FROM portfolio_analytics.sessions t
+       WHERE t.started_at>=date_trunc('day',s.started_at AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata'
+         AND t.started_at<(date_trunc('day',s.started_at AT TIME ZONE 'Asia/Kolkata')+interval '1 day') AT TIME ZONE 'Asia/Kolkata'
+         AND EXISTS(SELECT 1 FROM portfolio_analytics.session_events e WHERE e.session_id=t.session_id AND e.kind='view')
+      ) AS today_sessions
     FROM reservation r CROSS JOIN claim c JOIN portfolio_analytics.sessions s ON s.session_id=c.session_id
   `
   const visit=rows[0]
   if(!visit)return
   let sent=false
   try{
-    const time=new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',timeStyle:'medium',timeZone:'Asia/Kolkata'}).format(new Date(visit.started_at))+' IST'
     const country=String(visit.country)
-    const location=[visit.city,country==='Unknown'?'Unknown country':country].filter(Boolean).join(', ')
-    const page=event.page==='/'?'Home':event.page==='/projects'?'Projects':'Resume'
-    const body=['New portfolio visit','', 'Time: '+time,'Approximate location: '+location,'Device: '+visit.device,'Page: '+page,'Source: '+event.source,'','View activity: https://www.byraju.in/admin/analytics/sessions','','A visit is an anonymous browser-tab session, not an identified person.'].join('\n')
-    const result=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':'portfolio-visit-'+id},body:JSON.stringify({from:process.env.ANALYTICS_RESET_FROM,to:[process.env.ANALYTICS_OWNER_EMAIL],subject:'New visit to byraju.in',text:body}),cache:'no-store',signal:AbortSignal.timeout(10000)})
+    const message=visitEmail({
+      startedAt:new Date(visit.started_at),city:typeof visit.city==='string'?visit.city:null,country,
+      region:context.region.country===country?context.region.label:null,
+      device:String(visit.device),browser:context.browser,os:context.os,
+      page:event.page,source:event.source,todaySessions:Number(visit.today_sessions),
+    })
+    const result=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':'portfolio-visit-'+id},body:JSON.stringify({from:analyticsSender(process.env.ANALYTICS_RESET_FROM!),to:[process.env.ANALYTICS_OWNER_EMAIL],...message}),cache:'no-store',signal:AbortSignal.timeout(10000)})
     sent=result.ok
   }catch{}
   // Best effort, no retries and no secret/payload logging.

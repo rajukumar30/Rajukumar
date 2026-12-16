@@ -92,6 +92,13 @@ export function allowedOrigin(request: Request) {
 const INDIA_REGIONS: Record<string,string> = {
   AN:'Andaman and Nicobar Islands', AP:'Andhra Pradesh', AR:'Arunachal Pradesh', AS:'Assam', BR:'Bihar', CH:'Chandigarh', CT:'Chhattisgarh', CG:'Chhattisgarh', DL:'Delhi', DH:'Dadra and Nagar Haveli and Daman and Diu', DN:'Dadra and Nagar Haveli and Daman and Diu', DD:'Dadra and Nagar Haveli and Daman and Diu', GA:'Goa', GJ:'Gujarat', HR:'Haryana', HP:'Himachal Pradesh', JK:'Jammu and Kashmir', JH:'Jharkhand', KA:'Karnataka', KL:'Kerala', LA:'Ladakh', LD:'Lakshadweep', MP:'Madhya Pradesh', MH:'Maharashtra', MN:'Manipur', ML:'Meghalaya', MZ:'Mizoram', NL:'Nagaland', OR:'Odisha', OD:'Odisha', PY:'Puducherry', PB:'Punjab', RJ:'Rajasthan', SK:'Sikkim', TN:'Tamil Nadu', TG:'Telangana', TS:'Telangana', TR:'Tripura', UP:'Uttar Pradesh', UT:'Uttarakhand', UK:'Uttarakhand', WB:'West Bengal'
 }
+// Reuse validated platform region codes without exposing raw headers.
+export function approximateRegion(headers:Headers):{country:string;code:string;label:string|null} {
+  const country=countryCode(headers.get('x-vercel-ip-country'))
+  const raw=(headers.get('x-vercel-ip-country-region')??'').toUpperCase()
+  const code=country!=='Unknown'&&/^[A-Z0-9]{1,3}$/.test(raw)?raw:''
+  return {country,code,label:code?(country==='IN'?INDIA_REGIONS[code]??code:code):null}
+}
 export function deviceCategories(ua:string) {
   const tablet = /iPad|Tablet|Kindle|Silk|Android(?!.*Mobile)|Macintosh.*Mobile/i.test(ua)
   const device = !ua ? 'Unknown' : tablet ? 'Tablet' : /Mobile|iPhone|iPod|Android/i.test(ua) ? 'Mobile' : 'Desktop'
@@ -103,10 +110,8 @@ export function engagementRows(event:TrackEvent, headers:Headers):Engagement[] {
   if (event.type === 'action') return [{kind:'action',bucket:event.action,label:ACTION_LABELS[event.action],value:1,samples:0}]
   if (event.type === 'duration') return [{kind:'duration',bucket:'all',label:'Visible time',value:event.seconds,samples:event.sample?1:0}]
   const dimensions = deviceCategories(headers.get('user-agent')??'')
-  const country = countryCode(headers.get('x-vercel-ip-country'))
-  const code = (headers.get('x-vercel-ip-country-region')??'').toUpperCase()
-  const region = country !== 'Unknown' && /^[A-Z0-9]{1,3}$/.test(code) ? code : ''
-  const regionLabel = region ? (country === 'IN' ? INDIA_REGIONS[region] ?? region : region) + ', ' + country : 'Unknown region'
+  const {country,code:region,label}=approximateRegion(headers)
+  const regionLabel=label?label+', '+country:'Unknown region'
   return [
     ...(['device','os','browser'] as const).map(kind=>({kind,bucket:dimensions[kind],label:dimensions[kind],value:1,samples:0})),
     {kind:'region',bucket:region?country+'-'+region:'Unknown',label:regionLabel,value:1,samples:0},

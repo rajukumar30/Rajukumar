@@ -103,3 +103,18 @@ assert.notEqual(opaque,opaqueToken())
 assert.notEqual(tokenDigest(opaque,'session'),tokenDigest(opaque,'reset'))
 assert.equal(rememberedLifetime,30*24*60*60)
 console.log('PASS: updated password hashing, token randomness and purpose separation, 30-day session duration.')
+
+import { approximateRegion } from '../src/lib/analytics-model.ts'
+import { visitEmail, analyticsSender } from '../src/lib/analytics-visit-email.ts'
+assert.deepEqual(approximateRegion(new Headers({'x-vercel-ip-country':'IN','x-vercel-ip-country-region':'HR'})),{country:'IN',code:'HR',label:'Haryana'})
+assert.equal(approximateRegion(new Headers({'x-vercel-ip-country':'IN','x-vercel-ip-country-region':'<x>'})).label,null)
+const sampleEmail=visitEmail({startedAt:'2026-12-16T15:19:52Z',city:'Faridabad & <test>',country:'IN',region:'Haryana',device:'Mobile',browser:'Chrome',os:'Android',page:'/',source:'Direct / unknown',todaySessions:3})
+assert(sampleEmail.html.includes('Faridabad &amp; &lt;test&gt;'))
+assert(!sampleEmail.html.includes('Faridabad & <test>'))
+assert(sampleEmail.html.includes('Sessions started today (IST)'))
+assert(sampleEmail.text.includes('Country: India'))
+assert(sampleEmail.text.includes('8:49:52 pm IST')||sampleEmail.text.includes('8:49:52 PM IST'))
+assert(sampleEmail.text.includes('Browser: Chrome'))
+assert(sampleEmail.text.includes('State / region (approximate): Haryana'))
+assert.equal(analyticsSender('byraju Security <security@mail.byraju.in>'),'byraju Analytics <security@mail.byraju.in>')
+console.log('PASS: branded alert escaping, India region/country labels, IST, plain text, sender address preservation.')

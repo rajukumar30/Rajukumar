@@ -1,6 +1,6 @@
 import { after } from 'next/server'
 import { notifyNewVisit } from '@/lib/analytics-visit-alert'
-import { aggregateRows, engagementRows, allowedOrigin, isTrackEvent } from '@/lib/analytics-model'
+import { aggregateRows, engagementRows, allowedOrigin, isTrackEvent, approximateRegion, deviceCategories } from '@/lib/analytics-model'
 import { recordCounts } from '@/lib/analytics-db'
 import { validSessionId } from '@/lib/analytics-session'
 import { recordSession } from '@/lib/analytics-session-db'
@@ -32,7 +32,11 @@ export async function POST(request: Request) {
     await recordCounts(event.type === 'action' || event.type === 'duration' ? [] : aggregateRows(event,request.headers), engagementRows(event,request.headers))
     if(validSessionId(id)){try{
       await recordSession(id,event,request.headers,receivedAt)
-      if(event.type!=='action'&&event.type!=='duration')after(async()=>{try{await notifyNewVisit(id,event)}catch{/* Email never affects analytics collection. */}})
+      if(event.type!=='action'&&event.type!=='duration'){
+        const region=approximateRegion(request.headers)
+        const {browser,os}=deviceCategories(agent)
+        after(async()=>{try{await notifyNewVisit(id,event,{region,browser,os})}catch{/* Email never affects analytics collection. */}})
+      }
     }catch{ /* Aggregate traffic stays available even if the session log fails. */ }}
     return response(204)
   } catch { return response(503) }
