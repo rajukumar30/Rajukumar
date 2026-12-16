@@ -1,3 +1,4 @@
+import {visitReference} from '@/lib/analytics-visit-reference'
 import type { VisitorSession } from '@/lib/analytics-session-db'
 import type { SessionFilter } from '@/lib/analytics-session'
 import { SESSION_FILTERS } from '@/lib/analytics-session'
@@ -35,7 +36,7 @@ function VisitorCard({item,expanded}:{item:VisitorSession;expanded:boolean}){
     <summary className={s.summary}>
       <div className={s.identity}>
         <div className={s.avatar}><DeviceIcon device={item.device}/></div>
-        <div className={s.identityText}><strong>Session <span>{item.id.slice(0,8).toUpperCase()}</span></strong><span className={s.meta} title="Approximate network-derived city and country">{[item.city,item.location?.region,item.country==='Unknown'?null:countryName(item.country)].filter(Boolean).join(', ')||'Location unavailable'}</span><span className={s.deviceMeta}>{item.device}</span></div>
+        <div className={s.identityText}><strong>Visit <span>#{visitReference(item.id)}</span></strong><span className={s.meta} title="Approximate network-derived city and country">{[item.city,item.location?.region,item.country==='Unknown'?null:countryName(item.country)].filter(Boolean).join(', ')||'Location unavailable'}</span><span className={s.deviceMeta}>{item.device}</span></div>
       </div>
       <div className={s.metrics}>
         <div><strong>{views}</strong><span>Views</span></div>

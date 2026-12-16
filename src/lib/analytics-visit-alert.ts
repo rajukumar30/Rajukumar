@@ -111,7 +111,7 @@ export async function processSessionEmail(id:string):Promise<number|null>{
    startedAt:new Date(v.started_at),city:typeof v.city==='string'?v.city:null,country:String(v.country),region:location?location.region:v.region??null,locationStatus:location?.status,
    device:String(v.device),browser:String(v.browser),os:String(v.os),page:entry,source:v.source as Source,todaySessions:Number(v.today_sessions),
    summary:{final,checkpoint:decision.checkpoint,lastActivity:observed,visibleSeconds:Number(v.visible_seconds),events,activity:(typeof v.activity==='string'?JSON.parse(v.activity):v.activity) as RecordedActivity[],activityCapped:Number(v.activity_count)>=477}
-  })
+  },id)
   const key=final?'final-'+decision.observed:'update-'+decision.checkpoint
   const result=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':'portfolio-summary-'+id+'-'+key},body:JSON.stringify({from:analyticsSender(process.env.ANALYTICS_RESET_FROM!),to:[process.env.ANALYTICS_OWNER_EMAIL],...message}),cache:'no-store',signal:AbortSignal.timeout(10000)})
   sent=result.ok
