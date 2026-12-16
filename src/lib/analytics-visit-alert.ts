@@ -2,6 +2,7 @@ import { neon } from '@neondatabase/serverless'
 import { tokenDigest } from './analytics-auth'
 import { type TrackEvent, type PublicPage, type Action, type Source, type approximateRegion } from './analytics-model'
 import { analyticsSender, visitEmail } from './analytics-visit-email'
+import type { LocationEstimate } from './analytics-location-model'
 import type { RecordedActivity } from './analytics-activity'
 import { summaryDecision } from './analytics-session-email-timing'
 
@@ -57,7 +58,7 @@ export async function processSessionEmail(id:string):Promise<number|null>{
  if(!visitDeliveryConfigured())return null
  const sql=db()
  const rows=await sql`
-  SELECT s.started_at,s.last_seen,s.city,s.country,s.device,s.visible_seconds,s.activity_count,m.source,m.region,m.browser,m.os,m.leave_at,m.last_checkpoint,m.final_seen,
+  SELECT s.started_at,s.last_seen,s.city,s.country,s.device,s.visible_seconds,s.activity_count,s.location_detail,m.source,m.region,m.browser,m.os,m.leave_at,m.last_checkpoint,m.final_seen,
    now() AS server_now,
    (SELECT count(*) FROM portfolio_analytics.sessions t
      WHERE t.started_at>=date_trunc('day',s.started_at AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata'
@@ -105,8 +106,9 @@ export async function processSessionEmail(id:string):Promise<number|null>{
  try{
   const events=(typeof v.events==='string'?JSON.parse(v.events):v.events) as {time:string;kind:'view'|'action';page:PublicPage;action:Action|null}[]
   const entry=events.find(e=>e.kind==='view')?.page??'/'
+  const location=(typeof v.location_detail==='string'?JSON.parse(v.location_detail):v.location_detail) as LocationEstimate|null
   const message=visitEmail({
-   startedAt:new Date(v.started_at),city:typeof v.city==='string'?v.city:null,country:String(v.country),region:v.region??null,
+   startedAt:new Date(v.started_at),city:typeof v.city==='string'?v.city:null,country:String(v.country),region:location?location.region:v.region??null,locationStatus:location?.status,
    device:String(v.device),browser:String(v.browser),os:String(v.os),page:entry,source:v.source as Source,todaySessions:Number(v.today_sessions),
    summary:{final,checkpoint:decision.checkpoint,lastActivity:observed,visibleSeconds:Number(v.visible_seconds),events,activity:(typeof v.activity==='string'?JSON.parse(v.activity):v.activity) as RecordedActivity[],activityCapped:Number(v.activity_count)>=477}
   })

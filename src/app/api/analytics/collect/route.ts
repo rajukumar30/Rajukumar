@@ -5,6 +5,7 @@ import { recordCounts } from '@/lib/analytics-db'
 import { validSessionId } from '@/lib/analytics-session'
 import { validateBatch } from '@/lib/analytics-activity'
 import { recordActivity } from '@/lib/analytics-activity-db'
+import { estimateLocation } from '@/lib/analytics-location'
 import { recordSession } from '@/lib/analytics-session-db'
 
 export const runtime = 'nodejs'
@@ -54,9 +55,11 @@ export async function POST(request: Request) {
       return response(204)
     }
     if(!isTrackEvent(event))return response(400)
-    await recordCounts(event.type === 'action' || event.type === 'duration' ? [] : aggregateRows(event,request.headers), engagementRows(event,request.headers))
+    const location=event.type==='action'||event.type==='duration'?undefined:estimateLocation(request.headers)
+    if(location)context.region={country:location.country,code:location.regionCode,label:location.region}
+    await recordCounts(event.type === 'action' || event.type === 'duration' ? [] : aggregateRows(event,request.headers,location), engagementRows(event,request.headers,location))
     if(validSessionId(id)){try{
-      await recordSession(id,event,request.headers,receivedAt)
+      await recordSession(id,event,request.headers,receivedAt,location)
       after(async()=>{try{await noteSessionActivity(id,event,context,receivedAt)}catch{/* Email never affects analytics collection. */}})
     }catch{ /* Aggregate traffic stays available even if the session log fails. */ }}
     return response(204)

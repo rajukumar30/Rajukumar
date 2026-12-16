@@ -1,5 +1,6 @@
 import { neon } from '@neondatabase/serverless'
-import { approximateCity, countryCode, deviceCategories, type TrackEvent, type Action, type PublicPage } from './analytics-model'
+import { deviceCategories, type TrackEvent, type Action, type PublicPage } from './analytics-model'
+import type { LocationEstimate } from './analytics-location-model'
 import type { RecordedActivity } from './analytics-activity'
 import {getActivity} from './analytics-activity-db'
 import type { SessionFilter } from './analytics-session'
@@ -18,28 +19,29 @@ async function pruneExpiredSessions(sql:ReturnType<typeof database>){
   await sql`DELETE FROM portfolio_analytics.sessions WHERE started_at < now()-interval '30 days'`
   lastPruned=Date.now()
 }
-export async function recordSession(id:string,event:TrackEvent,headers:Headers,receivedAt:string){
+export async function recordSession(id:string,event:TrackEvent,headers:Headers,receivedAt:string,location?:LocationEstimate){
   const sql=database()
   const duration=event.type==='duration'
   const kind=duration?'duration':event.type==='action'?'action':'view'
   const action=event.type==='action'?event.action:null
   const seconds=duration?event.seconds:0
   const count=duration?0:1
-  const country=countryCode(headers.get('x-vercel-ip-country'))
-  const city=approximateCity(headers)
+  const country=location?.country??'Unknown'
+  const city=location?.city??null
+  const detail=location?JSON.stringify(location):null
   const device=deviceCategories(headers.get('user-agent')??'').device
   // Server-side clock; upsert and insert are atomic, capped per session.
   // Heartbeats add visible time but are not stored as individual events.
   await sql`
     WITH s AS (
-      INSERT INTO portfolio_analytics.sessions(session_id,started_at,last_seen,country,city,device,visible_seconds,event_count)
-      VALUES (${id}::uuid,${receivedAt}::timestamptz,${receivedAt}::timestamptz,${country},${city},${device},${seconds},${count})
+      INSERT INTO portfolio_analytics.sessions(session_id,started_at,last_seen,country,city,device,visible_seconds,event_count,location_detail)
+      VALUES (${id}::uuid,${receivedAt}::timestamptz,${receivedAt}::timestamptz,${country},${city},${device},${seconds},${count},${detail}::jsonb)
       ON CONFLICT(session_id) DO UPDATE SET
         started_at=LEAST(sessions.started_at,EXCLUDED.started_at),
         last_seen=GREATEST(sessions.last_seen,EXCLUDED.last_seen),
-        city=CASE WHEN sessions.country='Unknown' OR sessions.country=EXCLUDED.country
-          THEN COALESCE(sessions.city,EXCLUDED.city) ELSE sessions.city END,
-        country=CASE WHEN sessions.country='Unknown' THEN EXCLUDED.country ELSE sessions.country END,
+        city=CASE WHEN sessions.location_detail IS NULL AND EXCLUDED.location_detail IS NOT NULL THEN EXCLUDED.city ELSE sessions.city END,
+        country=CASE WHEN sessions.location_detail IS NULL AND EXCLUDED.location_detail IS NOT NULL THEN EXCLUDED.country ELSE sessions.country END,
+        location_detail=COALESCE(sessions.location_detail,EXCLUDED.location_detail),
         visible_seconds=LEAST(86400,sessions.visible_seconds+EXCLUDED.visible_seconds),
         event_count=sessions.event_count+EXCLUDED.event_count
       WHERE sessions.started_at>now()-interval '24 hours'
@@ -54,12 +56,12 @@ export async function recordSession(id:string,event:TrackEvent,headers:Headers,r
   try{await pruneExpiredSessions(sql)}catch{}
 }
 export type SessionEvent={id:string;time:string;kind:'view'|'action';page:PublicPage;action:Action|null}
-export type VisitorSession={id:string;started:string;lastSeen:string;country:string;city:string|null;device:string;seconds:number;events:SessionEvent[];eventCount:number;activity:RecordedActivity[];activityCount:number}
+export type VisitorSession={id:string;started:string;lastSeen:string;country:string;city:string|null;device:string;seconds:number;events:SessionEvent[];eventCount:number;activity:RecordedActivity[];activityCount:number;location:LocationEstimate|null}
 export async function getSessions(hours:number,filter:SessionFilter,page:number){
   const sql=database()
   try{await pruneExpiredSessions(sql)}catch{}
   const rows=await sql`
-    SELECT s.session_id,s.started_at,s.last_seen,s.country,s.city,s.device,s.visible_seconds,s.event_count,s.activity_count,
+    SELECT s.session_id,s.started_at,s.last_seen,s.country,s.city,s.device,s.visible_seconds,s.event_count,s.activity_count,s.location_detail,
       COALESCE((
         SELECT jsonb_agg(jsonb_build_object('id',e.event_id,'time',e.occurred_at,'kind',e.kind,'page',e.page,'action',e.action) ORDER BY e.occurred_at,e.event_id)
         FROM portfolio_analytics.session_events e WHERE e.session_id=s.session_id
@@ -78,6 +80,7 @@ export async function getSessions(hours:number,filter:SessionFilter,page:number)
   const sessions:VisitorSession[]=rows.slice(0,20).map(r=>({
     id:String(r.session_id),started:new Date(r.started_at).toISOString(),lastSeen:new Date(r.last_seen).toISOString(),
     country:String(r.country),city:typeof r.city==='string'?r.city:null,device:String(r.device),seconds:Number(r.visible_seconds),eventCount:Number(r.event_count),
+    location:(typeof r.location_detail==='string'?JSON.parse(r.location_detail):r.location_detail) as LocationEstimate|null,
     activity:activity[String(r.session_id)]??[],activityCount:Number(r.activity_count),
     events:(typeof r.events==='string'?JSON.parse(r.events):r.events) as SessionEvent[],
   }))

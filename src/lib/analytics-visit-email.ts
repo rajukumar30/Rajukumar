@@ -1,5 +1,6 @@
 import { ACTION_LABELS, ACTIONS, type Action, type PublicPage, type Source } from './analytics-model.ts'
 
+import {locationStatusLabel,type LocationStatus} from './analytics-location-model.ts'
 import {activityLabel,activitySummaryRows,type RecordedActivity} from './analytics-activity.ts'
 
 type VisitDetails = {
@@ -7,6 +8,7 @@ type VisitDetails = {
   city: string | null
   country: string
   region: string | null
+  locationStatus?:LocationStatus
   device: string
   browser: string
   os: string
@@ -35,6 +37,7 @@ export function visitEmail(v:VisitDetails){
   const country=countryName(v.country)
   const city=v.city||'Not available'
   const region=v.region||'Not available'
+  const locationStatus=locationStatusLabel(v.locationStatus)
   const page=pageNames[v.page]
   const count=Number.isSafeInteger(v.todaySessions)&&v.todaySessions>=0?v.todaySessions.toLocaleString('en-IN'):'—'
   const source=v.source==='Direct / unknown'?'Direct / unreported':v.source
@@ -69,6 +72,8 @@ export function visitEmail(v:VisitDetails){
     'City (approximate): '+city,
     'State / region (approximate): '+region,
     'Country: '+country,
+    'Location reliability: '+locationStatus,
+    'Reference: https://db-ip.com',
     'Device: '+v.device,
     'Browser: '+v.browser,
     'Operating system: '+v.os,
@@ -103,11 +108,11 @@ ${summary?section('Click activity',actionCounts.length?actionCounts.map(([k,val]
 ${activityRows.length?section('Engagement details',activityRows.map(([k,val])=>row(k,val)).join('')):''}
 ${summary?section('Activity timeline (IST)',timeline.length?timeline.map(([k,val])=>compactRow(k,val)).join(''):row('Activity','None recorded')):''}
 ${limitNote?section('Recording limit',row('Note',limitNote)):''}
-${section('Location · approximate',row('City',city)+row('State / region',region)+row('Country',country))}
+${section('Location · approximate',row('City',city)+row('State / region',region)+row('Country',country)+row('Location reliability',locationStatus)+row('Data reference','DB-IP City Lite'))}
 ${section('Device & browser',row('Device',v.device)+row('Browser',v.browser)+row('Operating system',v.os))}
 </table></td></tr>
 <tr><td style="padding:25px 22px 20px;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td align="center" bgcolor="#e6332c" style="border-radius:9px;background:#e6332c;"><a href="${dashboard}" style="display:block;padding:15px 16px;font-weight:700;font-size:15px;line-height:20px;color:#ffffff;text-decoration:none;">View visitor activity &rarr;</a></td></tr></table><p class="muted" style="margin:15px 0 0;color:#666666;font-size:12px;line-height:19px;">${escapeHtml(privacy)}</p></td></tr>
-<tr><td class="foot" style="padding:17px 22px;border-top:1px solid #e6e6e6;color:#666666;font-size:12px;line-height:19px;">Private notification from <strong>byraju.in</strong><br><a href="${settings}" style="color:inherit;text-decoration:underline;">Manage visit notifications</a></td></tr>
+<tr><td class="foot" style="padding:17px 22px;border-top:1px solid #e6e6e6;color:#666666;font-size:12px;line-height:19px;">Private notification from <strong>byraju.in</strong><br><a href="https://db-ip.com" style="color:inherit;text-decoration:underline;">IP Geolocation by DB-IP</a><br><a href="${settings}" style="color:inherit;text-decoration:underline;">Manage visit notifications</a></td></tr>
 </table>
 <!--[if mso]></td></tr></table><![endif]-->
 </td></tr></table></body></html>`

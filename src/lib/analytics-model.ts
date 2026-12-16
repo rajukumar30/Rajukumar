@@ -1,3 +1,4 @@
+import type { LocationEstimate } from './analytics-location-model'
 export const PUBLIC_PAGES = ['/', '/projects', '/resume'] as const
 export const SOURCES = ['Direct / unknown', 'LinkedIn', 'Naukri', 'Google', 'GitHub', 'Indeed', 'Bing', 'WhatsApp', 'Other external'] as const
 export type PublicPage = typeof PUBLIC_PAGES[number]
@@ -45,7 +46,7 @@ export function countryCode(value: string | null) {
   return /^[A-Z]{2}$/.test(c) ? c : 'Unknown'
 }
 
-function cleanCity(value: string | null) {
+export function cleanCity(value: string | null) {
   let city = value ?? ''
   try { city = decodeURIComponent(city) } catch { return '' }
   city = city.trim().replace(/\s+/g, ' ')
@@ -58,11 +59,11 @@ export function approximateCity(headers:Headers):string|null {
   return cleanCity(headers.get('x-vercel-ip-city'))||null
 }
 
-export function aggregateRows(event: ViewEvent, headers: Headers): Count[] {
-  const country = countryCode(headers.get('x-vercel-ip-country'))
+export function aggregateRows(event: ViewEvent, headers: Headers, location?:LocationEstimate): Count[] {
+  const country = location?.country ?? countryCode(headers.get('x-vercel-ip-country'))
   const rawRegion = (headers.get('x-vercel-ip-country-region') ?? '').toUpperCase()
-  const region = /^[A-Z0-9]{1,3}$/.test(rawRegion) ? rawRegion : ''
-  const city = approximateCity(headers)
+  const region = location ? location.regionCode : /^[A-Z0-9]{1,3}$/.test(rawRegion) ? rawRegion : ''
+  const city = location ? location.city : approximateCity(headers)
   const geoKey = city ? JSON.stringify([country, region, city]) : 'Unknown'
   const geoLabel = city ? [city, region, country].filter(Boolean).join(', ') : 'Unknown city'
   const v = event.visit ? 1 : 0
@@ -106,11 +107,11 @@ export function deviceCategories(ua:string) {
   const browser = /Edg(?:A|iOS)?\//i.test(ua) ? 'Edge' : /OPR\/|Opera/i.test(ua) ? 'Opera' : /SamsungBrowser/i.test(ua) ? 'Samsung Internet' : /Firefox|FxiOS/i.test(ua) ? 'Firefox' : /Chrome|CriOS/i.test(ua) ? 'Chrome' : /Safari/i.test(ua) ? 'Safari' : 'Other / unknown'
   return {device,os,browser}
 }
-export function engagementRows(event:TrackEvent, headers:Headers):Engagement[] {
+export function engagementRows(event:TrackEvent, headers:Headers, location?:LocationEstimate):Engagement[] {
   if (event.type === 'action') return [{kind:'action',bucket:event.action,label:ACTION_LABELS[event.action],value:1,samples:0}]
   if (event.type === 'duration') return [{kind:'duration',bucket:'all',label:'Visible time',value:event.seconds,samples:event.sample?1:0}]
   const dimensions = deviceCategories(headers.get('user-agent')??'')
-  const {country,code:region,label}=approximateRegion(headers)
+  const {country,code:region,label}=location ? {country:location.country,code:location.regionCode||location.region||'',label:location.region} : approximateRegion(headers)
   const regionLabel=label?label+', '+country:'Unknown region'
   return [
     ...(['device','os','browser'] as const).map(kind=>({kind,bucket:dimensions[kind],label:dimensions[kind],value:1,samples:0})),
