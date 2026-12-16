@@ -24,7 +24,7 @@ export default function Footer({ footer }: { footer: SiteContent['footer'] }) {
       </div>
       <div className="end-credit">
         <p>{footer.copyright}</p>
-        <p>Developed by me.</p>
+        <p>Customized &amp; developed by me.</p>
       </div>
     </div>
   )
