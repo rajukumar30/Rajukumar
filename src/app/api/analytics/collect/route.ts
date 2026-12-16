@@ -1,6 +1,6 @@
 import { after } from 'next/server'
-import { notifyNewVisit } from '@/lib/analytics-visit-alert'
-import { aggregateRows, engagementRows, allowedOrigin, isTrackEvent, approximateRegion, deviceCategories } from '@/lib/analytics-model'
+import { noteSessionActivity } from '@/lib/analytics-visit-alert'
+import { aggregateRows, engagementRows, allowedOrigin, isTrackEvent, approximateRegion, deviceCategories, PUBLIC_PAGES, type PublicPage } from '@/lib/analytics-model'
 import { recordCounts } from '@/lib/analytics-db'
 import { validSessionId } from '@/lib/analytics-session'
 import { recordSession } from '@/lib/analytics-session-db'
@@ -26,17 +26,24 @@ export async function POST(request: Request) {
     const body = await request.text()
     if (body.length > 1024) return response(413)
     const event: unknown = JSON.parse(body)
-    if (!isTrackEvent(event)) return response(400)
+    const leaving=typeof event==='object'&&event!==null&&(event as {type?:unknown}).type==='leave'&&PUBLIC_PAGES.includes((event as {page?:PublicPage}).page as PublicPage)
+    if (!leaving&&!isTrackEvent(event)) return response(400)
     const id=(event as {sessionId?:unknown}).sessionId
     if(id!==undefined&&!validSessionId(id))return response(400)
+    const region=approximateRegion(request.headers)
+    const {browser,os}=deviceCategories(agent)
+    const context={region,browser,os}
+    if(leaving){
+      if(!validSessionId(id))return response(400)
+      const page=(event as {page:PublicPage}).page
+      after(async()=>{try{await noteSessionActivity(id,{type:'leave',page},context,receivedAt)}catch{}})
+      return response(204)
+    }
+    if(!isTrackEvent(event))return response(400)
     await recordCounts(event.type === 'action' || event.type === 'duration' ? [] : aggregateRows(event,request.headers), engagementRows(event,request.headers))
     if(validSessionId(id)){try{
       await recordSession(id,event,request.headers,receivedAt)
-      if(event.type!=='action'&&event.type!=='duration'){
-        const region=approximateRegion(request.headers)
-        const {browser,os}=deviceCategories(agent)
-        after(async()=>{try{await notifyNewVisit(id,event,{region,browser,os})}catch{/* Email never affects analytics collection. */}})
-      }
+      after(async()=>{try{await noteSessionActivity(id,event,context,receivedAt)}catch{/* Email never affects analytics collection. */}})
     }catch{ /* Aggregate traffic stays available even if the session log fails. */ }}
     return response(204)
   } catch { return response(503) }

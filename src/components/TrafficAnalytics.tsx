@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation'
 import { ACTIONS, PUBLIC_PAGES, referrerSource, type Action, type PublicPage, type TrackEvent } from '@/lib/analytics-model'
 import { browserSession, trackingAllowed } from '@/lib/analytics-session'
 
-function send(event:TrackEvent, beacon=false) {
+function send(event:TrackEvent | {type:'leave';page:PublicPage}, beacon=false) {
   if(!trackingAllowed())return
   const sessionId=browserSession()
   const body=JSON.stringify(sessionId?{...event,sessionId}:event)
@@ -28,6 +28,7 @@ export default function TrafficAnalytics(){
       const seconds=Math.min(60,Math.floor(remainder/1000))
       if(seconds>0){send({type:'duration',page,seconds,sample:!sampled},true);sampled=true;remainder-=seconds*1000}
     }
+    const leave=()=>{flush();if(active)send({type:'leave',page},true)}
     const visibility=()=>{if(document.visibilityState==='visible')begin();else flush()}
     const tick=()=>{if(started!==null){flush();begin()}}
     const timer=window.setTimeout(()=>{
@@ -58,14 +59,14 @@ export default function TrafficAnalytics(){
     document.addEventListener('click',onClick,true)
     document.addEventListener('auxclick',onClick,true)
     document.addEventListener('visibilitychange',visibility)
-    window.addEventListener('pagehide',flush)
+    window.addEventListener('pagehide',leave)
     window.addEventListener('pageshow',begin)
     return ()=>{
       window.clearTimeout(timer);window.clearInterval(interval);flush()
       document.removeEventListener('click',onClick,true)
       document.removeEventListener('auxclick',onClick,true)
       document.removeEventListener('visibilitychange',visibility)
-      window.removeEventListener('pagehide',flush);window.removeEventListener('pageshow',begin)
+      window.removeEventListener('pagehide',leave);window.removeEventListener('pageshow',begin)
     }
   },[path])
   return null

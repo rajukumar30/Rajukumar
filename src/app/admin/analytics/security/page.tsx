@@ -28,7 +28,7 @@ export default async function Security({searchParams}:{searchParams:Promise<{sta
     <section className={styles.card} style={{maxWidth:520,marginBottom:14}}>
       <h2>Visit emails</h2>
       {alerts?<><p className={styles.note}>{alerts.enabled?(alerts.configured?'Enabled · email provider configured':'Enabled · email provider setup pending'):'Paused'}</p>
-        <p className={styles.note}>One notification per new browser-tab session. Up to {VISIT_ALERT_LIMIT} attempts per UTC day. Sent to your owner inbox.</p>
+        <p className={styles.note}>Full session updates every 10 minutes while active, plus a final summary after a departure hint or about 2 minutes of inactivity. Up to {VISIT_ALERT_LIMIT} attempts per UTC day (updates stop at 60 to reserve room for final summaries). Sent to your owner inbox.</p>
         <p className={styles.note}>Today: {alerts.sent} accepted · {alerts.failed} failed · {alerts.attempted}/{VISIT_ALERT_LIMIT} attempted</p>
         {status==='alerts_saved'&&<p role="status" className={styles.note}>Notification preference saved.</p>}
         {status==='alerts_error'&&<p role="alert" className={styles.alert}>Unable to save notification preference.</p>}

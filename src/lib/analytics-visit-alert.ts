@@ -1,12 +1,13 @@
 import { neon } from '@neondatabase/serverless'
 import { tokenDigest } from './analytics-auth'
-import { type ViewEvent, type approximateRegion } from './analytics-model'
+import { type TrackEvent, type PublicPage, type Action, type Source, type approximateRegion } from './analytics-model'
 import { analyticsSender, visitEmail } from './analytics-visit-email'
+import { summaryDecision } from './analytics-session-email-timing'
 
 export const VISIT_ALERT_LIMIT=80
 const db=()=>neon(process.env.ANALYTICS_DATABASE_URL!)
 export function visitDeliveryConfigured(){
-  return Boolean(process.env.RESEND_API_KEY&&process.env.ANALYTICS_OWNER_EMAIL&&process.env.ANALYTICS_RESET_FROM)
+  return Boolean(process.env.RESEND_API_KEY&&process.env.ANALYTICS_OWNER_EMAIL&&process.env.ANALYTICS_RESET_FROM&&process.env.ANALYTICS_SCHEDULER_URL&&process.env.ANALYTICS_SCHEDULER_SECRET)
 }
 export async function getVisitAlerts(){
   const r=await db()`SELECT s.enabled,COALESCE(q.attempted,0) AS attempted,COALESCE(q.sent,0) AS sent,COALESCE(q.failed,0) AS failed
@@ -23,48 +24,92 @@ export async function setVisitAlerts(token:string,enabled:boolean){
       WHERE s.token_hash=${tokenDigest(token,'session')} AND s.revoked_at IS NULL AND s.expires_at>now()) RETURNING enabled`
   return r.length===1
 }
-export async function notifyNewVisit(id:string,event:ViewEvent,context:{region:ReturnType<typeof approximateRegion>;browser:string;os:string}){
-  if(!visitDeliveryConfigured())return
-  const sql=db()
-  // Claim once per session and reserve a global daily slot in one statement.
-  // Old sessions are not replayed, including while paused or above the cap.
-  const rows=await sql`
-    WITH claim AS (
-      INSERT INTO portfolio_analytics.visit_alert_claims(session_id)
-      SELECT s.session_id FROM portfolio_analytics.sessions s
-      JOIN portfolio_analytics.visit_alert_settings p ON p.singleton AND p.enabled
-      WHERE s.session_id=${id}::uuid AND s.started_at>=p.enabled_at
-        AND s.started_at>now()-interval '5 minutes'
-        AND EXISTS(SELECT 1 FROM portfolio_analytics.session_events e WHERE e.session_id=s.session_id AND e.kind='view')
-      ON CONFLICT DO NOTHING RETURNING session_id
-    ), reservation AS (
-      INSERT INTO portfolio_analytics.visit_alert_quota(day,attempted)
-      SELECT (now() AT TIME ZONE 'UTC')::date,1 FROM claim
-      ON CONFLICT(day) DO UPDATE SET attempted=visit_alert_quota.attempted+1
-      WHERE visit_alert_quota.attempted<${VISIT_ALERT_LIMIT} RETURNING day
-    )
-    SELECT r.day::text AS day,s.city,s.country,s.device,s.started_at,
-      (SELECT count(*) FROM portfolio_analytics.sessions t
-       WHERE t.started_at>=date_trunc('day',s.started_at AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata'
-         AND t.started_at<(date_trunc('day',s.started_at AT TIME ZONE 'Asia/Kolkata')+interval '1 day') AT TIME ZONE 'Asia/Kolkata'
-         AND EXISTS(SELECT 1 FROM portfolio_analytics.session_events e WHERE e.session_id=t.session_id AND e.kind='view')
-      ) AS today_sessions
-    FROM reservation r CROSS JOIN claim c JOIN portfolio_analytics.sessions s ON s.session_id=c.session_id
-  `
-  const visit=rows[0]
-  if(!visit)return
-  let sent=false
-  try{
-    const country=String(visit.country)
-    const message=visitEmail({
-      startedAt:new Date(visit.started_at),city:typeof visit.city==='string'?visit.city:null,country,
-      region:context.region.country===country?context.region.label:null,
-      device:String(visit.device),browser:context.browser,os:context.os,
-      page:event.page,source:event.source,todaySessions:Number(visit.today_sessions),
-    })
-    const result=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':'portfolio-visit-'+id},body:JSON.stringify({from:analyticsSender(process.env.ANALYTICS_RESET_FROM!),to:[process.env.ANALYTICS_OWNER_EMAIL],...message}),cache:'no-store',signal:AbortSignal.timeout(10000)})
-    sent=result.ok
-  }catch{}
-  // Best effort, no retries and no secret/payload logging.
-  await sql`UPDATE portfolio_analytics.visit_alert_quota SET sent=sent+${sent?1:0},failed=failed+${sent?0:1} WHERE day=${String(visit.day)}::date`
+type Context={region:ReturnType<typeof approximateRegion>;browser:string;os:string}
+type SessionSignal=TrackEvent | {type:'leave';page:PublicPage}
+export async function noteSessionActivity(id:string,event:SessionSignal,context:Context,receivedAt:string){
+ if(!visitDeliveryConfigured())return
+ const sql=db()
+ let rows
+ if(event.type==='leave'){
+   rows=await sql`UPDATE portfolio_analytics.session_email_state m SET leave_at=GREATEST(COALESCE(m.leave_at,'-infinity'::timestamptz),${receivedAt}::timestamptz)
+     FROM portfolio_analytics.visit_alert_settings p,portfolio_analytics.sessions s
+     WHERE m.session_id=${id}::uuid AND s.session_id=m.session_id AND p.singleton AND p.enabled AND s.started_at>=p.enabled_at AND s.started_at>now()-interval '24 hours'
+     AND s.last_seen<=${receivedAt}::timestamptz AND (m.final_seen IS NULL OR s.last_seen>m.final_seen) RETURNING m.session_id`
+ }else if(event.type!=='duration'&&event.type!=='action'){
+   rows=await sql`INSERT INTO portfolio_analytics.session_email_state(session_id,source,region,browser,os)
+     SELECT s.session_id,${event.source},${context.region.label},${context.browser},${context.os}
+     FROM portfolio_analytics.sessions s JOIN portfolio_analytics.visit_alert_settings p ON p.singleton AND p.enabled
+     WHERE s.session_id=${id}::uuid AND s.started_at>=p.enabled_at AND s.started_at>now()-interval '24 hours'
+       AND NOT EXISTS(SELECT 1 FROM portfolio_analytics.visit_alert_claims c WHERE c.session_id=s.session_id)
+     ON CONFLICT(session_id) DO UPDATE SET leave_at=CASE WHEN session_email_state.leave_at<${receivedAt}::timestamptz THEN NULL ELSE session_email_state.leave_at END RETURNING session_id`
+ }else{
+   rows=await sql`UPDATE portfolio_analytics.session_email_state m SET leave_at=CASE WHEN m.leave_at<${receivedAt}::timestamptz-interval '5 seconds' THEN NULL ELSE m.leave_at END
+     FROM portfolio_analytics.visit_alert_settings p,portfolio_analytics.sessions s
+     WHERE m.session_id=${id}::uuid AND s.session_id=m.session_id AND p.singleton AND p.enabled AND s.started_at>=p.enabled_at AND s.started_at>now()-interval '24 hours' RETURNING m.session_id`
+ }
+ if(!rows.length)return
+ // Never send an email directly from a browser request. Arm the durable timer after the response.
+ try{await fetch(process.env.ANALYTICS_SCHEDULER_URL!,{method:'POST',headers:{Authorization:'Bearer '+process.env.ANALYTICS_SCHEDULER_SECRET,'Content-Type':'application/json'},body:JSON.stringify({sessionId:id,leaving:event.type==='leave'}),cache:'no-store',signal:AbortSignal.timeout(5000)})}catch{}
+}
+
+export async function processSessionEmail(id:string):Promise<number|null>{
+ if(!visitDeliveryConfigured())return null
+ const sql=db()
+ const rows=await sql`
+  SELECT s.started_at,s.last_seen,s.city,s.country,s.device,s.visible_seconds,m.source,m.region,m.browser,m.os,m.leave_at,m.last_checkpoint,m.final_seen,
+   now() AS server_now,
+   (SELECT count(*) FROM portfolio_analytics.sessions t
+     WHERE t.started_at>=date_trunc('day',s.started_at AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata'
+       AND t.started_at<(date_trunc('day',s.started_at AT TIME ZONE 'Asia/Kolkata')+interval '1 day') AT TIME ZONE 'Asia/Kolkata'
+       AND EXISTS(SELECT 1 FROM portfolio_analytics.session_events e WHERE e.session_id=t.session_id AND e.kind='view')) AS today_sessions,
+   COALESCE((SELECT jsonb_agg(jsonb_build_object('time',e.occurred_at,'kind',e.kind,'page',e.page,'action',e.action) ORDER BY e.occurred_at,e.event_id)
+    FROM portfolio_analytics.session_events e WHERE e.session_id=s.session_id),'[]'::jsonb) AS events
+  FROM portfolio_analytics.sessions s JOIN portfolio_analytics.session_email_state m ON m.session_id=s.session_id
+  JOIN portfolio_analytics.visit_alert_settings p ON p.singleton AND p.enabled
+  WHERE s.session_id=${id}::uuid AND s.started_at>=p.enabled_at AND s.started_at>now()-interval '25 hours'
+ `
+ const v=rows[0];if(!v)return null
+ const ms=(x:unknown)=>new Date(String(x)).getTime()
+ const decision=summaryDecision({started:ms(v.started_at),lastSeen:ms(v.last_seen),leave:v.leave_at?ms(v.leave_at):null,lastCheckpoint:Number(v.last_checkpoint),finalSeen:v.final_seen?ms(v.final_seen):null,now:ms(v.server_now)})
+ if(decision.kind==='stop')return null
+ if(decision.kind==='wait')return decision.nextMs
+ const final=decision.kind==='final'
+ const observed=new Date(decision.observed).toISOString()
+ // Compare the exact last-observed values so a simultaneous new page/action prevents a stale final report.
+ // The claim and quota reservation are atomic; provider failures do not repeat the same checkpoint.
+ const reservation=await sql`
+  WITH claim AS (
+   UPDATE portfolio_analytics.session_email_state m SET
+    last_checkpoint=GREATEST(m.last_checkpoint,${decision.checkpoint}::int),
+    final_seen=CASE WHEN ${final} THEN ${observed}::timestamptz ELSE m.final_seen END
+   FROM portfolio_analytics.sessions s,portfolio_analytics.visit_alert_settings p
+   WHERE m.session_id=${id}::uuid AND s.session_id=m.session_id AND p.singleton AND p.enabled AND s.started_at>=p.enabled_at
+   AND s.last_seen=${new Date(v.last_seen).toISOString()}::timestamptz
+   AND m.leave_at IS NOT DISTINCT FROM ${v.leave_at?new Date(v.leave_at).toISOString():null}::timestamptz
+   AND (CASE WHEN ${final} THEN m.final_seen IS NULL OR m.final_seen<${observed}::timestamptz ELSE m.last_checkpoint<${decision.checkpoint}::int END)
+   RETURNING m.session_id
+  ), quota AS (
+   INSERT INTO portfolio_analytics.visit_alert_quota(day,attempted)
+   SELECT (now() AT TIME ZONE 'UTC')::date,1 FROM claim
+   ON CONFLICT(day) DO UPDATE SET attempted=visit_alert_quota.attempted+1 WHERE visit_alert_quota.attempted<${final?VISIT_ALERT_LIMIT:60} RETURNING day
+  )
+  SELECT (SELECT count(*) FROM claim) AS claimed,(SELECT day::text FROM quota) AS day
+ `
+ if(!Number(reservation[0]?.claimed))return 15_000
+ if(!reservation[0]?.day)return final?null:decision.nextMs
+ let sent=false
+ try{
+  const events=(typeof v.events==='string'?JSON.parse(v.events):v.events) as {time:string;kind:'view'|'action';page:PublicPage;action:Action|null}[]
+  const entry=events.find(e=>e.kind==='view')?.page??'/'
+  const message=visitEmail({
+   startedAt:new Date(v.started_at),city:typeof v.city==='string'?v.city:null,country:String(v.country),region:v.region??null,
+   device:String(v.device),browser:String(v.browser),os:String(v.os),page:entry,source:v.source as Source,todaySessions:Number(v.today_sessions),
+   summary:{final,checkpoint:decision.checkpoint,lastActivity:observed,visibleSeconds:Number(v.visible_seconds),events}
+  })
+  const key=final?'final-'+decision.observed:'update-'+decision.checkpoint
+  const result=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':'portfolio-summary-'+id+'-'+key},body:JSON.stringify({from:analyticsSender(process.env.ANALYTICS_RESET_FROM!),to:[process.env.ANALYTICS_OWNER_EMAIL],...message}),cache:'no-store',signal:AbortSignal.timeout(10000)})
+  sent=result.ok
+ }catch{}
+ await sql`UPDATE portfolio_analytics.visit_alert_quota SET sent=sent+${sent?1:0},failed=failed+${sent?0:1} WHERE day=${String(reservation[0].day)}::date`
+ return final?null:decision.nextMs
 }
