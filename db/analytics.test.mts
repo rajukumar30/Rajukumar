@@ -87,3 +87,19 @@ assert.equal(approximateCity(new Headers({'x-vercel-ip-country':'IN','x-vercel-i
 assert.equal(approximateCity(new Headers({'x-vercel-ip-country':'IN','x-vercel-ip-city':'%E0%A4%A'})),null)
 assert.equal(approximateCity(new Headers({'x-vercel-ip-country':'IN'})),null)
 console.log('PASS: coarse session city validation, unknown and malformed city handling.')
+
+import {hashPassword,validNewPassword,opaqueToken,validOpaqueToken,tokenDigest,rememberedLifetime} from '../src/lib/analytics-auth.ts'
+process.env.ANALYTICS_SESSION_SECRET='dummy-test-secret-only-for-auth-verification'
+const newPassword='correct-horse-test-only-2026'
+assert(!validNewPassword('short'))
+assert(validNewPassword(newPassword))
+const hashed=hashPassword(newPassword)
+assert(hashed.startsWith('scrypt2:'))
+assert(verifyPassword(newPassword,hashed))
+assert(!verifyPassword('incorrect',hashed))
+const opaque=opaqueToken()
+assert(validOpaqueToken(opaque))
+assert.notEqual(opaque,opaqueToken())
+assert.notEqual(tokenDigest(opaque,'session'),tokenDigest(opaque,'reset'))
+assert.equal(rememberedLifetime,30*24*60*60)
+console.log('PASS: updated password hashing, token randomness and purpose separation, 30-day session duration.')

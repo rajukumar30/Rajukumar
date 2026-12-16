@@ -1,5 +1,6 @@
+import { authenticated } from '@/lib/analytics-owner'
 import { cookies } from 'next/headers'
-import { COOKIE, verifySession } from '@/lib/analytics-auth'
+import { COOKIE } from '@/lib/analytics-auth'
 import { getAnalytics } from '@/lib/analytics-db'
 import { csvCell, parsePeriod } from '@/lib/analytics-range'
 
@@ -7,7 +8,7 @@ export const runtime='nodejs'
 export const dynamic='force-dynamic'
 const headers={'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow'}
 export async function GET(request:Request){
-  if(!verifySession((await cookies()).get(COOKIE)?.value)) return new Response('Unauthorized',{status:401,headers})
+  if(!await authenticated((await cookies()).get(COOKIE)?.value)) return new Response('Unauthorized',{status:401,headers})
   const params=new URL(request.url).searchParams
   const p=parsePeriod({days:params.get('days')??undefined,from:params.get('from')??undefined,to:params.get('to')??undefined})
   if(p.invalid)return new Response('Invalid date range',{status:400,headers})

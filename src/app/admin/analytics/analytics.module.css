@@ -85,3 +85,5 @@
 .refreshCompact .updated{font-size:11px;white-space:nowrap}
 .refreshCompact .control{padding:7px 9px;min-height:34px;font-size:11px;gap:5px;border-radius:7px}
 @media(max-width:850px){.refreshCompact{width:100%}.refreshCompact .updated{margin-right:auto}}
+.form .remember{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:500;color:#bdbdbd;line-height:1.4;margin:6px 0}
+.form .remember input{width:16px;height:16px;accent-color:#ff453c;flex:none}
