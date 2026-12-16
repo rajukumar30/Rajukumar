@@ -1,3 +1,4 @@
+import { setVisitAlerts } from '@/lib/analytics-visit-alert'
 import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { configured, COOKIE, cookieOptions, validNewPassword } from '@/lib/analytics-auth'
@@ -36,9 +37,14 @@ export async function POST(request:Request){
       if(!await resetPassword(form.get('token')??'',password))return back(request,path,'expired')
       return clear(back(request,'/admin/analytics','reset_success'))
     }
-    if(action==='change'||action==='logout_all'){
+    if(action==='change'||action==='logout_all'||action==='visit_alerts'){
       path='/admin/analytics/security'
       if(!token||!await authenticated(token))return clear(back(request,'/admin/analytics'))
+      if(action==='visit_alerts'){
+        const enabled=form.get('enabled')
+        if(enabled!=='true'&&enabled!=='false')return back(request,path,'alerts_error')
+        return back(request,path,await setVisitAlerts(token,enabled==='true')?'alerts_saved':'alerts_error')
+      }
       if(action==='logout_all')return await signOutAll(token)?clear(back(request,'/admin/analytics','signed_out')):back(request,path,'unavailable')
       if(!await limit('change'))return back(request,path,'limited')
       const password=form.get('password')??''

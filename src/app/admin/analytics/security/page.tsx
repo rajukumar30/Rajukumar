@@ -1,3 +1,4 @@
+import {getVisitAlerts,VISIT_ALERT_LIMIT} from '@/lib/analytics-visit-alert'
 import {cookies} from 'next/headers'
 import {redirect} from 'next/navigation'
 import {COOKIE} from '@/lib/analytics-auth'
@@ -11,6 +12,7 @@ export const metadata={title:'Security | byraju.',robots:{index:false,follow:fal
 export default async function Security({searchParams}:{searchParams:Promise<{status?:string}>}){
   if(!await authenticated((await cookies()).get(COOKIE)?.value))redirect('/admin/analytics')
   const {status}=await searchParams
+  const alerts=await getVisitAlerts().catch(()=>null)
   const messages:Record<string,string>={invalid_current:'Incorrect current password.',invalid_password:'Use at least 15 characters and matching passwords.',limited:'Too many attempts. Try again later.',unavailable:'Unable to complete this action.'}
   return <main className={s.page}><div className={s.shell}><AnalyticsHeader active="security" updatedAt={new Date().toISOString()}/>
     <section className={styles.card} style={{maxWidth:520,marginBottom:14}}><h2>Change password</h2><p className={styles.note}>Changing your password signs out all devices. Use at least 15 characters.</p>
@@ -23,6 +25,16 @@ export default async function Security({searchParams}:{searchParams:Promise<{sta
       <button type="submit">Change password</button>
     </form></section>
     <section className={styles.card} style={{maxWidth:520,marginBottom:14}}><h2>Recovery email</h2><p className={styles.note}>{recoveryConfigured()?'Password reset email is configured for your owner inbox.':'Email recovery setup is pending.'}</p><a className={styles.back} href="/admin/analytics/reset">Password recovery</a></section>
+    <section className={styles.card} style={{maxWidth:520,marginBottom:14}}>
+      <h2>Visit emails</h2>
+      {alerts?<><p className={styles.note}>{alerts.enabled?(alerts.configured?'Enabled · email provider configured':'Enabled · email provider setup pending'):'Paused'}</p>
+        <p className={styles.note}>One notification per new browser-tab session. Up to {VISIT_ALERT_LIMIT} attempts per UTC day. Sent to your owner inbox.</p>
+        <p className={styles.note}>Today: {alerts.sent} accepted · {alerts.failed} failed · {alerts.attempted}/{VISIT_ALERT_LIMIT} attempted</p>
+        {status==='alerts_saved'&&<p role="status" className={styles.note}>Notification preference saved.</p>}
+        {status==='alerts_error'&&<p role="alert" className={styles.alert}>Unable to save notification preference.</p>}
+        <form method="post" action="/admin/analytics/auth"><input type="hidden" name="action" value="visit_alerts"/><input type="hidden" name="enabled" value={String(!alerts.enabled)}/><button className={styles.logout} type="submit">{alerts.enabled?'Pause visit emails':'Enable visit emails'}</button></form>
+      </>:<p className={styles.note}>Notification settings are unavailable.</p>}
+    </section>
     <section className={styles.card} style={{maxWidth:520}}><h2>Devices</h2><p className={styles.note}>Revoke every signed-in device, including this one.</p><form method="post" action="/admin/analytics/auth"><input type="hidden" name="action" value="logout_all"/><button className={styles.logout} type="submit">Sign out all devices</button></form></section>
   </div></main>
 }

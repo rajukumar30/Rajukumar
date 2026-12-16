@@ -1,3 +1,5 @@
+import { after } from 'next/server'
+import { notifyNewVisit } from '@/lib/analytics-visit-alert'
 import { aggregateRows, engagementRows, allowedOrigin, isTrackEvent } from '@/lib/analytics-model'
 import { recordCounts } from '@/lib/analytics-db'
 import { validSessionId } from '@/lib/analytics-session'
@@ -28,7 +30,10 @@ export async function POST(request: Request) {
     const id=(event as {sessionId?:unknown}).sessionId
     if(id!==undefined&&!validSessionId(id))return response(400)
     await recordCounts(event.type === 'action' || event.type === 'duration' ? [] : aggregateRows(event,request.headers), engagementRows(event,request.headers))
-    if(validSessionId(id)){try{await recordSession(id,event,request.headers,receivedAt)}catch{ /* Aggregate traffic stays available even if the session log fails. */ }}
+    if(validSessionId(id)){try{
+      await recordSession(id,event,request.headers,receivedAt)
+      if(event.type!=='action'&&event.type!=='duration')after(async()=>{try{await notifyNewVisit(id,event)}catch{/* Email never affects analytics collection. */}})
+    }catch{ /* Aggregate traffic stays available even if the session log fails. */ }}
     return response(204)
   } catch { return response(503) }
 }
