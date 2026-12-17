@@ -2,7 +2,7 @@ import { ACTION_LABELS, ACTIONS, type Action, type PublicPage, type Source } fro
 
 import {reportLocation,type LocationEstimate,type LocationStatus} from './analytics-location-model.ts'
 import {visitReference,reportReference,formatShortNumber,formatShortReference,type ShortReportReference} from './analytics-visit-reference.ts'
-import {activityLabel,activitySummaryRows,type RecordedActivity} from './analytics-activity.ts'
+import {activityLabel,activityCategory,activitySummaryRows,summarizeActivity,interactionSummaryRows,type RecordedActivity} from './analytics-activity.ts'
 
 type VisitDetails = {
   startedAt: string | Date
@@ -51,8 +51,12 @@ export function visitEmail(v:VisitDetails,sessionId:string,short?:ShortReportRef
   const duration=(n:number)=>n<60?n+'s':Math.floor(n/60)+'m '+(n%60)+'s'
   const views=summary?.events.filter(e=>e.kind==='view')??[]
   const clicks=summary?.events.filter(e=>e.kind==='action')??[]
+  const activity=summary?.activity??[]
+  const engagement=summarizeActivity(activity)
+  const otherClickCount=clicks.length
+  const clickCount=otherClickCount+engagement.projectClickCount+engagement.navigationClickCount
   // Keep the subject short and safe even for a malformed legacy location.
-  const location=(report.city||report.region||(country==='Not available'?'':country)).replace(/[\p{C}\p{Zl}\p{Zp}|]/gu,' ').replace(/\s+/g,' ').trim().slice(0,36)
+  const location=(report.metroArea||report.city||report.region||(country==='Not available'?'':country)).replace(/[\p{C}\p{Zl}\p{Zp}|]/gu,' ').replace(/\s+/g,' ').trim().slice(0,36)
   const reportType=summary?(summary.final?'Final':summary.checkpoint*10+'-min update'):'New visit'
   const shortVisit=short?formatShortReference(short.visit):null
   const shortReport=short?formatShortReference(short.report):null
@@ -62,22 +66,36 @@ export function visitEmail(v:VisitDetails,sessionId:string,short?:ShortReportRef
   if(location)subjectParts.push(location+(report.fallback?' (unverified)':' (est.)'))
   else subjectParts.push('Location unknown')
   if(summary?.final){
-    subjectParts.push(duration(summary.visibleSeconds)+' visible',clicks.length+' '+(clicks.length===1?'click':'clicks'))
+    subjectParts.push(duration(summary.visibleSeconds)+' visible',clickCount+' '+(clickCount===1?'click':'clicks'))
     if(!short)subjectParts.push('Report #'+reportReference(sessionId,summary.lastActivity))
   }
   const subject=subjectParts.join(' | ')
   const pageCounts=Object.entries(pageNames).map(([path,name])=>[name,String(views.filter(e=>e.page===path).length)] as [string,string]).filter(([,n])=>n!=='0')
   const actionCounts=ACTIONS.map(action=>[ACTION_LABELS[action],String(clicks.filter(e=>e.action===action).length)] as [string,string]).filter(([,n])=>n!=='0')
-  const activity=summary?.activity??[]
   const activityRows=activitySummaryRows(activity)
+  const interactionRows=interactionSummaryRows(activity)
+  const projectRows=interactionRows.filter(([label])=>label.startsWith('Project link'))
+  const navigationRows=interactionRows.filter(([label])=>label.startsWith('Navigation'))
+  const timelineDay=new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',year:'numeric'})
+  const timelineClock=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'})
   const timeline=[
-    ...(summary?.events.map(e=>({time:e.time,label:e.kind==='view'?'Viewed '+pageNames[e.page]:e.action?ACTION_LABELS[e.action]+' · '+pageNames[e.page]:'Click'}))??[]),
-    ...activity.map(e=>({time:e.time,label:activityLabel(e.activity)+' · '+(pageNames[e.page as PublicPage]??e.page)}))
-  ].sort((a,b)=>Date.parse(a.time)-Date.parse(b.time)).map(e=>[formatTime(e.time),e.label] as [string,string])
+    ...(summary?.events.map(e=>({time:e.time,label:e.kind==='view'?'Opened '+pageNames[e.page]:e.action?'Clicked '+ACTION_LABELS[e.action]:'Click',context:e.kind==='view'?'Page opened':'Action click · '+pageNames[e.page],interaction:e.kind==='action'}))??[]),
+    ...activity.map(e=>({time:e.time,label:activityLabel(e.activity),context:activityCategory(e.activity)+' · '+(pageNames[e.page as PublicPage]??e.page),interaction:['project_click','navigation','card_drag'].includes(e.activity.kind)}))
+  ].sort((a,b)=>Date.parse(a.time)-Date.parse(b.time)).map(e=>({...e,day:timelineDay.format(new Date(e.time)),clock:timelineClock.format(new Date(e.time))}))
+  const reportSourceName=(source:'vercel'|'dbip')=>source==='vercel'?'Vercel':'DB-IP'
+  const estimateRows:[string,string][]=[]
+  if(report.metroArea)estimateRows.push(['Shared network area',report.metroArea+' (city not confirmed)'])
+  for(const candidate of [report.displayEstimate,report.alternativeEstimate]){
+    if(candidate)estimateRows.push([reportSourceName(candidate.source)+' estimate',[...new Set([candidate.city,candidate.region,countryName(candidate.country)].filter(Boolean))].join(', ')])
+  }
+  const locationRows:[string,string][]=[
+    ['City (approximate)',city],['State / region (approximate)',region],['Country',country],
+    ['Location reliability',locationStatus],['Displayed location',report.basis],...estimateRows,['Data reference','DB-IP City Lite']
+  ]
   const limitNote=summary?.activityCapped?'Activity recording has approached its session limit; later entries may be missing.':''
   const details:[string,string][]=summary?[
     ['Visit reference','#'+reference],['Session started',formatTime(v.startedAt)],['Last observed activity',formatTime(summary.lastActivity)],
-    ['Estimated visible time',duration(summary.visibleSeconds)],['Page views',String(views.length)],['Clicks',String(clicks.length)],
+    ['Estimated visible time',duration(summary.visibleSeconds)],['Page views',String(views.length)],['Recorded click events',String(clickCount)],['Project link clicks',String(engagement.projectClickCount)],['Navigation clicks',String(engagement.navigationClickCount)],['Other action clicks',String(otherClickCount)],
     ['Entry page',page+' ('+v.page+')'],['Traffic source',source]
   ]:[['Visit reference','#'+reference],['Page opened',page+' ('+v.page+')'],['Traffic source',source]]
   if(shortVisit&&shortReport)details.unshift(['Visit number',shortVisit],['Report number',shortReport])
@@ -88,23 +106,22 @@ export function visitEmail(v:VisitDetails,sessionId:string,short?:ShortReportRef
     'byraju. | Portfolio analytics',
     heading, status, '',
     'Time: '+date+' · '+time,
-    'City (approximate): '+city,
-    'State / region (approximate): '+region,
-    'Country: '+country,
-    'Location reliability: '+locationStatus,
-    'Displayed location: '+report.basis,
+    ...locationRows.map(([k,val])=>k+': '+val),
     'Reference: https://db-ip.com',
     'Device: '+v.device,
     'Browser: '+v.browser,
     'Operating system: '+v.os,
     ...details.map(([k,val])=>k+': '+val),
-    ...(summary?['','Pages viewed:',...pageCounts.map(([k,val])=>k+': '+val),'','Clicks:',...(actionCounts.length?actionCounts.map(([k,val])=>k+': '+val):['No recorded clicks']),'','Engagement details:',...activityRows.map(([k,val])=>k+': '+val),'','Activity timeline:',...timeline.map(([k,val])=>k+' — '+val),limitNote]:[]),
+    ...(summary?['','Project link clicks:',...(projectRows.length?projectRows.map(([k,val])=>k+': '+val):['None recorded']),'','Navigation clicks:',...(navigationRows.length?navigationRows.map(([k,val])=>k+': '+val):['None recorded']),'','Other action clicks:',...(actionCounts.length?actionCounts.map(([k,val])=>k+': '+val):['None recorded']),'','Pages opened:',...pageCounts.map(([k,val])=>k+': '+val),'','Engagement details (visibility is not a click):',...activityRows.map(([k,val])=>k+': '+val),'','Activity timeline (IST):',...timeline.flatMap((e,i)=>[...(i===0||e.day!==timeline[i-1].day?[e.day+' · IST']:[]),e.clock+' — '+e.label+' · '+e.context]),limitNote]:[]),
     'Sessions started today (IST): '+count,
     '', 'View visitor activity: '+dashboard,
     '', privacy, 'Notification settings: '+settings
   ].join('\n')
   const row=(label:string,value:string)=>`<tr><td width="42%" valign="top" style="padding:11px 10px 11px 0;border-bottom:1px solid #e6e6e6;font-size:13px;line-height:20px;color:#666666;">${escapeHtml(label)}</td><td valign="top" style="padding:11px 0;border-bottom:1px solid #e6e6e6;text-align:right;font-size:14px;line-height:20px;color:#171717;font-weight:600;overflow-wrap:anywhere;">${escapeHtml(value)}</td></tr>`
-  const compactRow=(label:string,value:string)=>`<tr><td>${escapeHtml(label)}</td><td>${escapeHtml(value)}</td></tr>`
+  const timelineRows=timeline.map((e,i)=>
+    (i===0||e.day!==timeline[i-1].day?`<tr><td colspan="2" style="padding:12px 0 8px;border-bottom:1px solid #dedede;font-size:12px;line-height:18px;font-weight:700;color:#666666;">${escapeHtml(e.day)} &middot; IST</td></tr>`:'')+
+    `<tr><td width="76" valign="top" style="padding:11px 9px 11px 0;border-bottom:1px solid #e6e6e6;white-space:nowrap;font-size:12px;line-height:19px;font-variant-numeric:tabular-nums;color:#666666;">${escapeHtml(e.clock)}</td><td valign="top" style="padding:11px 0;border-bottom:1px solid #e6e6e6;font-size:13px;line-height:19px;color:#171717;font-weight:${e.interaction?'700':'400'};">${escapeHtml(e.label)}<div class="muted" style="color:#777777;font-size:11px;line-height:16px;font-weight:400;margin-top:3px;">${escapeHtml(e.context)}</div></td></tr>`
+  ).join('')
   const section=(label:string,rows:string)=>`<tr><td style="padding:22px 22px 0;"><h2 style="margin:0 0 5px;font-size:15px;line-height:21px;color:#171717;font-weight:700;">${escapeHtml(label)}</h2><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse:collapse;">${rows}</table></td></tr>`
   // Table-based structure, no remote images, scripts, or web fonts. Inline styles
   // and a plain-text fallback keep the message readable in mobile mail clients.
@@ -123,13 +140,15 @@ export function visitEmail(v:VisitDetails,sessionId:string,short?:ShortReportRef
 <tr><td class="content" style="padding:22px 22px 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="summary" bgcolor="#fff1ef" style="background:#fff1ef;border:1px solid #f5d5d2;border-radius:10px;"><tr><td style="padding:16px;color:#191919;"><div class="muted" style="font-size:12px;line-height:18px;color:#664744;">Sessions started on ${escapeHtml(date)} (IST)</div><div class="count" style="font-size:30px;line-height:34px;font-weight:800;letter-spacing:-1px;color:#c72420;">${escapeHtml(count)}</div></td></tr></table></td></tr>
 <tr><td><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="detail">
 ${section('Visit details',details.map(([k,val])=>row(k,val)).join(''))}
-${summary?section('Pages viewed',pageCounts.length?pageCounts.map(([k,val])=>row(k,val)).join(''):row('Page views','None recorded')):''}
-${summary?section('Click activity',actionCounts.length?actionCounts.map(([k,val])=>row(k,val)).join(''):row('Clicks','None recorded')):''}
+${summary?section('Project link clicks',projectRows.length?projectRows.map(([k,val])=>row(k.replace('Project link · ',''),val)).join(''):row('Project clicks','None recorded')):''}
+${summary?section('Navigation clicks',navigationRows.length?navigationRows.map(([k,val])=>row(k.replace('Navigation · ',''),val)).join(''):row('Navigation','None recorded')):''}
+${summary?section('Other action clicks',actionCounts.length?actionCounts.map(([k,val])=>row(k,val)).join(''):row('Other actions','None recorded')):''}
+${summary?section('Pages opened',pageCounts.length?pageCounts.map(([k,val])=>row(k,val)).join(''):row('Page views','None recorded')):''}
 ${activityRows.length?section('Engagement details',activityRows.map(([k,val])=>row(k,val)).join('')):''}
-${summary?section('Activity timeline (IST)',timeline.length?timeline.map(([k,val])=>compactRow(k,val)).join(''):row('Activity','None recorded')):''}
-${limitNote?section('Recording limit',row('Note',limitNote)):''}
-${section('Location · approximate',row('City',city)+row('State / region',region)+row('Country',country)+row('Location reliability',locationStatus)+row('Displayed location',report.basis)+row('Data reference','DB-IP City Lite'))}
+${section('Location · approximate',locationRows.map(([k,val])=>row(k,val)).join(''))}
 ${section('Device & browser',row('Device',v.device)+row('Browser',v.browser)+row('Operating system',v.os))}
+${summary?section('Activity timeline (IST)',timelineRows||row('Activity','None recorded')):''}
+${limitNote?section('Recording limit',row('Note',limitNote)):''}
 </table></td></tr>
 <tr><td style="padding:25px 22px 20px;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td align="center" bgcolor="#e6332c" style="border-radius:9px;background:#e6332c;"><a href="${dashboard}" style="display:block;padding:15px 16px;font-weight:700;font-size:15px;line-height:20px;color:#ffffff;text-decoration:none;">View visitor activity &rarr;</a></td></tr></table><p class="muted" style="margin:15px 0 0;color:#666666;font-size:12px;line-height:19px;">${escapeHtml(privacy)}</p></td></tr>
 <tr><td class="foot" style="padding:17px 22px;border-top:1px solid #e6e6e6;color:#666666;font-size:12px;line-height:19px;">Private notification from <strong>byraju.in</strong><br><a href="https://db-ip.com" style="color:inherit;text-decoration:underline;">IP Geolocation by DB-IP</a><br><a href="${settings}" style="color:inherit;text-decoration:underline;">Manage visit notifications</a></td></tr>

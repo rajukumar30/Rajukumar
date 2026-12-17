@@ -4,7 +4,7 @@ import { approximateCity, approximateRegion, countryCode, cleanCity } from './an
 export type NetworkLocation = {country:string;city:string|null;region:string|null;regionCode:string}
 export type LocationStatus = 'city-match'|'region-match'|'country-match'|'country-conflict'|'vercel-only'|'dbip-only'|'unavailable'
 export type DisplayEstimate = NetworkLocation & {source:'vercel'|'dbip'}
-export type LocationEstimate = NetworkLocation & {status:LocationStatus;displayEstimate?:DisplayEstimate}
+export type LocationEstimate = NetworkLocation & {status:LocationStatus;displayEstimate?:DisplayEstimate;alternativeEstimate?:DisplayEstimate;metroArea?:'Delhi NCR'}
 type ReportLocation=Pick<NetworkLocation,'country'|'city'|'region'>
 const norm=(s:string|null)=>s?.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')??''
 const regions=new Map(allCountries.map(([,code,items])=>[String(code),items]))
@@ -31,13 +31,23 @@ export function vercelLocation(headers:Headers):NetworkLocation{
 }
 
 // Keep corroborated fields for aggregate analytics. The owner report may show
-// one coherent, explicitly unverified network estimate rather than empty rows.
+// the two coarse estimates separately when they disagree. Neither is GPS.
+const ncrRegions:Record<string,string>={delhi:'DL',newdelhi:'DL',noida:'UP',greaternoida:'UP',ghaziabad:'UP',gurugram:'HR',gurgaon:'HR',faridabad:'HR'}
+function isNcr(v:NetworkLocation){
+  const expected=ncrRegions[norm(v.city)]
+  return v.country==='IN'&&Boolean(expected)&&v.regionCode===expected
+}
 function preserveEstimate(resolved:LocationEstimate,a:NetworkLocation,b:NetworkLocation):LocationEstimate{
   const useSecondary=a.country===b.country&&(!a.city&&Boolean(b.city)||!a.city&&!a.region&&Boolean(b.region))
   const estimate=useSecondary?b:a
   const helps=estimate.country!==resolved.country||Boolean(estimate.city&&!resolved.city)||Boolean(estimate.region&&!resolved.region)
   if(!helps)return resolved
-  return {...resolved,displayEstimate:{...estimate,source:useSecondary?'dbip':'vercel'}}
+  const result:LocationEstimate={...resolved,displayEstimate:{...estimate,source:useSecondary?'dbip':'vercel'}}
+  if(resolved.status==='city-match')return result
+  const alternative:DisplayEstimate={...(useSecondary?a:b),source:useSecondary?'vercel':'dbip'}
+  const both:LocationEstimate={...result,alternativeEstimate:alternative,...(isNcr(a)&&isNcr(b)?{metroArea:'Delhi NCR' as const}:{})}
+  // Leave margin for Postgres JSONB formatting within the existing 1024-byte constraint.
+  return new TextEncoder().encode(JSON.stringify(both)).length<=880?both:result
 }
 
 export function reconcileLocation(a:NetworkLocation,b:NetworkLocation|null):LocationEstimate {
@@ -81,5 +91,5 @@ export function reportLocation(estimate:LocationEstimate|null|undefined,legacy:R
     resolvedStatus==='country-conflict'?'Earlier disagreement; source estimate not retained':
     resolvedStatus==='unavailable'?'No available estimate':
     resolvedStatus?'Corroborated fields only (not physical location verification)':'Earlier network estimate'
-  return {country:v.country,city:v.city,region:v.region,reliability,basis,fallback:Boolean(preferred)}
+  return {country:v.country,city:v.city,region:v.region,reliability,basis,fallback:Boolean(preferred),displayEstimate:estimate?.displayEstimate,alternativeEstimate:estimate?.alternativeEstimate,metroArea:estimate?.metroArea}
 }

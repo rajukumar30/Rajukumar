@@ -35,7 +35,7 @@ export function browserSession(){
     return next.id
   }catch{return undefined}
 }
-export const SESSION_FILTERS=['all','engaged','resume_download','whatsapp','instagram','linkedin','github','hire_me'] as const
+export const SESSION_FILTERS=['all','engaged','project_click','resume_download','whatsapp','instagram','linkedin','github','hire_me'] as const
 export type SessionFilter=typeof SESSION_FILTERS[number]
 export function sessionFilters(q:{window?:unknown;filter?:unknown;page?:unknown}){
   const hours=q.window==='24h'?24:q.window==='30d'?720:168

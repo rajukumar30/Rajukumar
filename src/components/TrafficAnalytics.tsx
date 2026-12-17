@@ -150,6 +150,8 @@ export default function TrafficAnalytics(){
       const link=e.target.closest('a,button,[data-analytics-action]')
       let action=link?.getAttribute('data-analytics-action') as Action|undefined
       if(link instanceof HTMLAnchorElement){
+        const title=link.closest<HTMLElement>('[data-analytics-project]')?.dataset.analyticsProject as typeof PROJECTS[number]
+        if(PROJECTS.includes(title)){add({kind:'project_click',target:title});flushQueue();return}
         try{
           const url=new URL(link.href,location.href)
           if(!action){
@@ -157,12 +159,10 @@ export default function TrafficAnalytics(){
             else if(url.protocol==='https:'&&['github.com','www.github.com'].includes(url.hostname))action='github'
             else if(url.hash==='#contact'&&/hire me/i.test(link.textContent??''))action='hire_me'
           }
-          if(url.origin===location.origin){
+          if(!action&&url.origin===location.origin){
             const target=url.hash?sectionIds[url.hash.slice(1)]:url.pathname==='/'?'home':url.pathname==='/projects'?'all_projects':url.pathname==='/resume'?'resume':url.pathname==='/privacy'?'privacy':undefined
             if(target&&NAV_TARGETS.includes(target))add({kind:'navigation',target})
           }
-          const title=link.closest<HTMLElement>('[data-analytics-project]')?.dataset.analyticsProject as typeof PROJECTS[number]
-          if(PROJECTS.includes(title))add({kind:'project_click',target:title})
         }catch{}
       }
       if(action&&ACTIONS.includes(action))emit({type:'action',page,action},true)

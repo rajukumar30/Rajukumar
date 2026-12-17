@@ -47,7 +47,12 @@ export async function recordSession(id:string,event:TrackEvent,headers:Headers,r
           WHEN sessions.location_detail IS NULL THEN EXCLUDED.location_detail
           WHEN NOT (sessions.location_detail ? 'displayEstimate')
             AND EXCLUDED.location_detail ? 'displayEstimate'
-            AND sessions.location_detail=(EXCLUDED.location_detail-'displayEstimate')
+            AND sessions.location_detail=(EXCLUDED.location_detail-ARRAY['displayEstimate','alternativeEstimate','metroArea'])
+          THEN EXCLUDED.location_detail
+          WHEN sessions.location_detail ? 'displayEstimate'
+            AND NOT (sessions.location_detail ? 'alternativeEstimate')
+            AND EXCLUDED.location_detail ? 'alternativeEstimate'
+            AND sessions.location_detail=(EXCLUDED.location_detail-ARRAY['alternativeEstimate','metroArea'])
           THEN EXCLUDED.location_detail
           ELSE sessions.location_detail END,
         visible_seconds=LEAST(86400,sessions.visible_seconds+EXCLUDED.visible_seconds),
@@ -86,7 +91,10 @@ export async function getSessions(hours:number,filter:SessionFilter,page:number)
       AND (${filter}='all' OR EXISTS (
         SELECT 1 FROM portfolio_analytics.session_events e
         WHERE e.session_id=s.session_id AND e.kind='action' AND (${filter}='engaged' OR e.action=${filter})
-      ))
+      ) OR (${filter} IN ('engaged','project_click') AND EXISTS (
+        SELECT 1 FROM portfolio_analytics.session_activity a WHERE a.session_id=s.session_id
+        AND (a.detail->>'kind'='project_click' OR (${filter}='engaged' AND a.detail->>'kind'='navigation'))
+      )))
     ORDER BY s.last_seen DESC,s.session_id DESC
     LIMIT 21 OFFSET ${(page-1)*20}
   `

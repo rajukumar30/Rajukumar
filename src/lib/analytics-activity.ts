@@ -42,17 +42,29 @@ export function validateBatch(value:unknown):ActivityEntry[]|null{
 export function activityLabel(a:Activity):string{
   switch(a.kind){
     case 'section':return SECTION_LABELS[a.target]+' · '+a.seconds+'s visible'
-    case 'attention':return 'Attention sample · '+a.active+'s active, '+a.idle+'s idle, '+a.background+'s background'
+    case 'attention':return 'Time sample · '+[a.active?a.active+'s active':'',a.idle?a.idle+'s idle':'',a.background?a.background+'s background':''].filter(Boolean).join(', ')
     case 'scroll':return 'Reached '+a.percent+'% scroll depth'
-    case 'project_view':return 'Viewed project: '+a.target
+    case 'project_view':return 'Project card visible: '+a.target
     case 'project_click':return 'Clicked project link: '+a.target
-    case 'navigation':return 'Navigated to '+SECTION_LABELS[a.target]
+    case 'navigation':return 'Clicked navigation: '+SECTION_LABELS[a.target]
     case 'card_drag':return 'ID card drag · '+a.seconds+'s interaction'
+  }
+}
+export function activityCategory(a:Activity):string{
+  switch(a.kind){
+    case 'project_click':return 'Project link click'
+    case 'navigation':return 'Navigation click'
+    case 'card_drag':return 'Card interaction'
+    case 'project_view':return 'Visibility only'
+    case 'section':return 'Section visibility'
+    case 'scroll':return 'Scroll milestone'
+    case 'attention':return 'Time estimate'
   }
 }
 export function summarizeActivity(events:RecordedActivity[]){
   const sections:Record<string,number>={}
   const projects=new Set<string>(),projectClicks=new Set<string>()
+  const projectClickCounts:Record<string,number>={},navigationCounts:Record<string,number>={}
   let active=0,idle=0,background=0,drags=0,dragSeconds=0,scroll=0,samples=0
   const scrollByPage:Record<string,number>={}
   for(const {activity:a,page} of events){
@@ -61,9 +73,17 @@ export function summarizeActivity(events:RecordedActivity[]){
     if(a.kind==='card_drag'){drags++;dragSeconds+=a.seconds}
     if(a.kind==='scroll'){scroll=Math.max(scroll,a.percent);scrollByPage[page]=Math.max(scrollByPage[page]??0,a.percent)}
     if(a.kind==='project_view')projects.add(a.target)
-    if(a.kind==='project_click')projectClicks.add(a.target)
+    if(a.kind==='project_click'){projectClicks.add(a.target);projectClickCounts[a.target]=(projectClickCounts[a.target]??0)+1}
+    if(a.kind==='navigation')navigationCounts[a.target]=(navigationCounts[a.target]??0)+1
   }
-  return {sections,projects:[...projects],projectClicks:[...projectClicks],active,idle,background,drags,dragSeconds,scroll,scrollByPage,samples}
+  return {sections,projects:[...projects],projectClicks:[...projectClicks],projectClickCounts,navigationCounts,projectClickCount:Object.values(projectClickCounts).reduce((a,b)=>a+b,0),navigationClickCount:Object.values(navigationCounts).reduce((a,b)=>a+b,0),active,idle,background,drags,dragSeconds,scroll,scrollByPage,samples}
+}
+export function interactionSummaryRows(events:RecordedActivity[]):[string,string][]{
+  const a=summarizeActivity(events)
+  return [
+    ...Object.entries(a.projectClickCounts).map(([name,n])=>['Project link · '+name,String(n)] as [string,string]),
+    ...Object.entries(a.navigationCounts).map(([name,n])=>['Navigation · '+SECTION_LABELS[name],String(n)] as [string,string])
+  ]
 }
 export function activitySummaryRows(events:RecordedActivity[]):[string,string][]{
   const a=summarizeActivity(events)
@@ -72,8 +92,7 @@ export function activitySummaryRows(events:RecordedActivity[]):[string,string][]
   for(const [section,seconds] of Object.entries(a.sections))rows.push([SECTION_LABELS[section]+' visible time',seconds+'s'])
   for(const [page,depth] of Object.entries(a.scrollByPage))rows.push(['Scroll depth · '+page,depth+'%'])
   if(a.drags)rows.push(['ID card drags',String(a.drags)],['ID card interaction duration',a.dragSeconds+'s'])
-  if(a.projects.length)rows.push(['Projects viewed',a.projects.join(', ')])
-  if(a.projectClicks.length)rows.push(['Project links clicked',a.projectClicks.join(', ')])
+  if(a.projects.length)rows.push(['Project cards visible (not clicks)',a.projects.join(', ')])
   return rows
 }
 /** Divide a foreground interval at the last-input idle threshold. */

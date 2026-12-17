@@ -165,9 +165,9 @@ assert.equal(stats.sections.about,12);assert.equal(stats.dragSeconds,3);assert.e
 assert.equal(stats.active,15);assert.equal(stats.idle,5);assert.deepEqual(stats.projects,['Orvilo']);assert.deepEqual(stats.projectClicks,['TrackWise'])
 assert.equal(activityLabel(detail[1].activity),'ID card drag · 3s interaction')
 const advancedReport=visitEmail({startedAt:'2026-12-16T15:19:52Z',city:'Faridabad',country:'IN',region:'Haryana',device:'Mobile',browser:'Chrome',os:'Android',page:'/',source:'Direct / unknown',todaySessions:2,summary:{final:true,checkpoint:0,lastActivity:'2026-12-16T15:20:52Z',visibleSeconds:60,events:[{time:'2026-12-16T15:19:52Z',kind:'view',page:'/',action:null},{time:'2026-12-16T15:20:00Z',kind:'action',page:'/',action:'resume_download'}],activity:detail}},first)
-for(const part of ['ID card drag','About visible time','75%','Orvilo','TrackWise','Estimated active time','Navigated to Resume']){assert(advancedReport.html.includes(part));assert(advancedReport.text.includes(part))}
-assert(advancedReport.text.indexOf('About · 12s visible')<advancedReport.text.indexOf('Resume download button · Home'))
-assert(advancedReport.text.indexOf('Resume download button · Home')<advancedReport.text.indexOf('ID card drag · 3s interaction'))
+for(const part of ['ID card drag','About visible time','75%','Orvilo','TrackWise','Estimated active time','Clicked navigation: Resume']){assert(advancedReport.html.includes(part));assert(advancedReport.text.includes(part))}
+assert(advancedReport.text.indexOf('About · 12s visible')<advancedReport.text.indexOf('Clicked Resume download button'))
+assert(advancedReport.text.indexOf('Clicked Resume download button')<advancedReport.text.indexOf('ID card drag · 3s interaction'))
 console.log('PASS: detailed event allowlists, sanitization, batch bounds, attention intervals, summary and chronological emails.')
 
 import { sourceLocation, reconcileLocation, vercelLocation, locationStatusLabel, reportLocation } from '../src/lib/analytics-location-model.ts'
@@ -177,10 +177,10 @@ const noida=loc('Noida','Uttar Pradesh','UP')
 const aizawl=loc('Aizawl','Mizoram','MZ')
 const dibrugarh=loc('Dibrugarh','Assam','AS')
 const differentStates=reconcileLocation(faridabad,noida)
-assert.deepEqual(differentStates,{country:'IN',city:null,region:null,regionCode:'',status:'country-match',displayEstimate:{...faridabad,source:'vercel'}})
+assert.deepEqual(differentStates,{country:'IN',city:null,region:null,regionCode:'',status:'country-match',displayEstimate:{...faridabad,source:'vercel'},alternativeEstimate:{...noida,source:'dbip'},metroArea:'Delhi NCR'})
 assert.equal(reconcileLocation(aizawl,dibrugarh).status,'country-match')
 const greaterNoida=loc('Greater Noida','Uttar Pradesh')
-assert.deepEqual(reconcileLocation(noida,greaterNoida),{country:'IN',city:null,region:'Uttar Pradesh',regionCode:'UP',status:'region-match',displayEstimate:{...noida,source:'vercel'}})
+assert.deepEqual(reconcileLocation(noida,greaterNoida),{country:'IN',city:null,region:'Uttar Pradesh',regionCode:'UP',status:'region-match',displayEstimate:{...noida,source:'vercel'},alternativeEstimate:{...greaterNoida,source:'dbip'},metroArea:'Delhi NCR'})
 assert.equal(reconcileLocation(noida,loc('noida','Uttar Pradesh')).status,'city-match')
 assert.equal(reconcileLocation(noida,loc('Noida','Haryana')).status,'country-match')
 assert.equal(reconcileLocation(noida,loc('Noida',null,null,'US')).status,'country-conflict')
@@ -284,3 +284,40 @@ assert(!shortFinal.subject.includes(visitReference(first)))
 assert(shortFinal.text.includes('Visit number: '+formatShortReference(smallVisit)))
 assert(shortFinal.text.includes('Visit reference: #'+visitReference(first)))
 console.log('PASS: 3-digit visit and report numbers, stable daily visit reference, UTC rollover and no long subject identifier.')
+
+// Regression: three cards appeared on screen, only one actual project link click.
+const exampleActivity:typeof detail=[
+  {id:'1',time:'2026-12-17T02:12:35Z',page:'/',activity:{kind:'project_view',target:'Orvilo'}},
+  {id:'2',time:'2026-12-17T02:12:36Z',page:'/',activity:{kind:'project_click',target:'Orvilo'}},
+  {id:'3',time:'2026-12-17T02:12:39Z',page:'/',activity:{kind:'project_view',target:'JobApplyAI'}},
+  {id:'4',time:'2026-12-17T02:12:40Z',page:'/',activity:{kind:'project_view',target:'TrackWise'}},
+  {id:'5',time:'2026-12-17T02:12:42Z',page:'/',activity:{kind:'navigation',target:'resume'}},
+  {id:'6',time:'2026-12-17T02:12:43Z',page:'/',activity:{kind:'attention',active:3,idle:0,background:0}},
+]
+const delhiNoida=reconcileLocation(loc('Delhi','Delhi','DL'),noida)
+assert.equal(delhiNoida.metroArea,'Delhi NCR')
+assert.equal(delhiNoida.city,null)
+assert.equal(delhiNoida.alternativeEstimate?.city,'Noida')
+assert.equal(reconcileLocation(aizawl,dibrugarh).metroArea,undefined)
+assert.equal(reconcileLocation(aizawl,dibrugarh).alternativeEstimate?.city,'Dibrugarh')
+assert.equal(reconcileLocation(noida,loc('Noida','Haryana')).metroArea,undefined)
+const screenshotEmail=visitEmail({...emailFixture,startedAt:'2026-12-17T02:12:26Z',locationEstimate:delhiNoida,summary:{final:true,checkpoint:0,lastActivity:'2026-12-17T02:12:54Z',visibleSeconds:25,events:[
+  {time:'2026-12-17T02:12:26Z',kind:'view',page:'/',action:null},
+  {time:'2026-12-17T02:12:44Z',kind:'view',page:'/resume',action:null},
+  {time:'2026-12-17T02:12:51Z',kind:'action',page:'/',action:'linkedin'}
+],activity:exampleActivity}},first,{visit:{day:'2026-12-17',number:1},report:{day:'2026-12-17',number:1}})
+assert.equal(summarizeActivity(exampleActivity).projectClickCount,1)
+assert.equal(summarizeActivity(exampleActivity).navigationClickCount,1)
+assert(screenshotEmail.subject.includes('Delhi NCR (unverified) | 25s visible | 3 clicks'))
+assert(screenshotEmail.text.includes('Project link clicks:\nProject link · Orvilo: 1'))
+assert(screenshotEmail.text.includes('Project cards visible (not clicks): Orvilo, JobApplyAI, TrackWise'))
+assert(!screenshotEmail.text.includes('Clicked project link: JobApplyAI'))
+assert(!screenshotEmail.text.includes('Clicked project link: TrackWise'))
+assert(screenshotEmail.text.includes('DB-IP estimate: Noida, Uttar Pradesh, India'))
+assert(screenshotEmail.text.includes('Vercel estimate: Delhi, India'))
+assert(screenshotEmail.text.includes('07:42:36 — Clicked project link: Orvilo'))
+assert(screenshotEmail.text.includes('07:42:39 — Project card visible: JobApplyAI'))
+assert(!screenshotEmail.text.includes('0s idle, 0s background'))
+assert(screenshotEmail.html.includes('white-space:nowrap'))
+assert.equal(screenshotEmail.text.split('Activity timeline (IST):')[1].match(/17 Dec 2026 · IST/g)?.length,1)
+console.log('PASS: screenshot reproduction, distinct project exposures/clicks, separate navigation and action counts, compact timeline and source estimates.')

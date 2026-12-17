@@ -5,7 +5,7 @@ import type { SessionFilter } from '@/lib/analytics-session'
 import { SESSION_FILTERS } from '@/lib/analytics-session'
 import { ACTION_LABELS, type Action } from '@/lib/analytics-model'
 import {reportLocation} from '@/lib/analytics-location-model'
-import {activityLabel,activitySummaryRows,ACTIVITY_CAP,BATCH_CAP} from '@/lib/analytics-activity'
+import {activityLabel,activityCategory,activitySummaryRows,interactionSummaryRows,summarizeActivity,ACTIVITY_CAP,BATCH_CAP} from '@/lib/analytics-activity'
 import AnalyticsHeader from '../AnalyticsHeader'
 import s from './sessions.module.css'
 
@@ -17,7 +17,7 @@ const countries=new Intl.DisplayNames(['en'],{type:'region'})
 const pageNames:Record<string,string>={'/':'Home','/projects':'Projects','/resume':'Resume'}
 const countryName=(country:string)=>{try{return country==='Unknown'?'Location unknown':countries.of(country)??country}catch{return country}}
 const duration=(seconds:number)=>seconds>=3600?`${Math.floor(seconds/3600)}h ${Math.floor(seconds%3600/60)}m`:seconds>=60?`${Math.floor(seconds/60)}m ${seconds%60}s`:`${seconds}s`
-const filterLabel=(filter:string)=>filter==='all'?'All sessions':filter==='engaged'?'Any click':ACTION_LABELS[filter as Action]??filter
+const filterLabel=(filter:string)=>filter==='all'?'All sessions':filter==='engaged'?'Any click':filter==='project_click'?'Project link clicks':ACTION_LABELS[filter as Action]??filter
 const shortAction=(action:Action)=>action==='resume_download'?'Resume download':action==='resume_open'?'Resume PDF':ACTION_LABELS[action]
 function DeviceIcon({device}:{device:string}){
   return <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -28,30 +28,32 @@ function VisitorCard({item,expanded}:{item:VisitorSession;expanded:boolean}){
   const location=reportLocation(item.location,{country:item.country,city:item.city,region:null})
   const views=item.events.filter(e=>e.kind==='view').length
   const clicks=item.events.filter(e=>e.kind==='action')
-  const activityRows=activitySummaryRows(item.activity)
+  const engagement=summarizeActivity(item.activity)
+  const activityRows=[...interactionSummaryRows(item.activity),...activitySummaryRows(item.activity)]
+  const clickCount=clicks.length+engagement.projectClickCount+engagement.navigationClickCount
   const timeline=[
     ...item.events.map(e=>({id:e.id,time:e.time,label:e.kind==='action'&&e.action?shortAction(e.action)+' clicked':'Viewed '+(pageNames[e.page]??e.page),description:e.kind==='action'?'On '+(pageNames[e.page]??e.page):'Page view',action:e.kind==='action'})),
-    ...item.activity.map(e=>({id:e.id,time:e.time,label:activityLabel(e.activity),description:'On '+(pageNames[e.page]??e.page),action:true}))
+    ...item.activity.map(e=>({id:e.id,time:e.time,label:activityLabel(e.activity),description:activityCategory(e.activity)+' · '+(pageNames[e.page]??e.page),action:['project_click','navigation','card_drag'].includes(e.activity.kind)}))
   ].sort((a,b)=>Date.parse(a.time)-Date.parse(b.time))
   const unique=Array.from(new Set(clicks.map(e=>e.action).filter((a):a is Action=>!!a)))
   return <details className={s.session} open={expanded||undefined}>
     <summary className={s.summary}>
       <div className={s.identity}>
         <div className={s.avatar}><DeviceIcon device={item.device}/></div>
-        <div className={s.identityText}><strong>Visit <span>#{item.shortReference?formatShortNumber(item.shortReference.number):visitReference(item.id)}</span></strong><span className={s.meta} title="Approximate network-derived city and country">{[location.city,location.region,location.country==='Unknown'?null:countryName(location.country)].filter(Boolean).join(', ')||'Location unavailable'}{location.fallback?' (unverified)':''}</span><span className={s.deviceMeta}>{item.device}{item.shortReference?' · '+item.shortReference.day+' UTC':''}</span></div>
+        <div className={s.identityText}><strong>Visit <span>#{item.shortReference?formatShortNumber(item.shortReference.number):visitReference(item.id)}</span></strong><span className={s.meta} title="Approximate network-derived city and country">{[location.metroArea??location.city,location.metroArea?null:location.region,location.country==='Unknown'?null:countryName(location.country)].filter(Boolean).join(', ')||'Location unavailable'}{location.fallback?' (unverified)':''}</span><span className={s.deviceMeta}>{item.device}{item.shortReference?' · '+item.shortReference.day+' UTC':''}</span></div>
       </div>
       <div className={s.metrics}>
         <div><strong>{views}</strong><span>Views</span></div>
-        <div><strong>{clicks.length}</strong><span>Clicks</span></div>
+        <div><strong>{clickCount}</strong><span>Click events</span></div>
         <div><strong>{duration(item.seconds)}</strong><span>Visible time</span></div>
       </div>
       <div className={s.last}><span>Last activity</span><strong>{timeFormat.format(new Date(item.lastSeen))}</strong><time dateTime={item.lastSeen}>{dateFormat.format(new Date(item.lastSeen))}</time></div>
-      {unique.length>0&&<div className={s.tags} aria-label="Clicked actions">{unique.map(a=><span key={a}>{shortAction(a)}</span>)}</div>}
+      {(unique.length>0||engagement.projectClicks.length>0)&&<div className={s.tags} aria-label="Clicked actions">{engagement.projectClicks.map(name=><span key={name}>{name} link</span>)}{unique.map(a=><span key={a}>{shortAction(a)}</span>)}</div>}
       <div className={s.disclosure}><span className={s.showTimeline}>View activity</span><span className={s.hideTimeline}>Hide activity</span><span className={s.eventCount}>{timeline.length} {timeline.length===1?'event':'events'}</span><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="m4 6 4 4 4-4" strokeLinecap="round" strokeLinejoin="round"/></svg></div>
     </summary>
     <div className={s.details}>
       {item.shortReference&&<p className={s.started}>Visit {formatShortReference(item.shortReference)} · Full reference #{visitReference(item.id)}</p>}
-      <h3>Location estimate</h3><dl className={s.activityDetails}><div><dt>City</dt><dd>{location.city??'Not available'}</dd></div><div><dt>State / region</dt><dd>{location.region??'Not available'}</dd></div><div><dt>Country</dt><dd>{location.country==='Unknown'?'Not available':countryName(location.country)}</dd></div><div><dt>Source agreement</dt><dd>{location.reliability}</dd></div><div><dt>Displayed location</dt><dd>{location.basis}</dd></div></dl>
+      <h3>Location estimate</h3><dl className={s.activityDetails}><div><dt>City (approximate)</dt><dd>{location.city??'Not available'}</dd></div><div><dt>State / region (approximate)</dt><dd>{location.region??'Not available'}</dd></div><div><dt>Country</dt><dd>{location.country==='Unknown'?'Not available':countryName(location.country)}</dd></div><div><dt>Source agreement</dt><dd>{location.reliability}</dd></div><div><dt>Displayed location</dt><dd>{location.basis}</dd></div>{location.metroArea&&<div><dt>Shared network area</dt><dd>{location.metroArea} (city not confirmed)</dd></div>}{[location.displayEstimate,location.alternativeEstimate].map(candidate=>candidate&&<div key={candidate.source}><dt>{candidate.source==='vercel'?'Vercel':'DB-IP'} estimate</dt><dd>{[...new Set([candidate.city,candidate.region,countryName(candidate.country)].filter(Boolean))].join(', ')}</dd></div>)}</dl>
       <section className={s.emailHistory} aria-label="Email report history">
         <div className={s.detailHeader}><h3>Email report history</h3><span>{item.emailReportCount} recorded · IST</span></div>
         <p className={s.started}>Provider acceptance does not confirm inbox delivery. Reports before this history feature are not backfilled.</p>
