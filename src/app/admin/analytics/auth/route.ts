@@ -13,7 +13,11 @@ function back(request:Request,path='/admin/analytics',status?:string){
 }
 function clear(res:NextResponse){res.cookies.set(COOKIE,'',cookieOptions(0));return res}
 export async function POST(request:Request){
-  if(!allowedOrigin(request))return new Response(null,{status:403,headers:{'Cache-Control':'no-store'}})
+  if(!allowedOrigin(request)){
+    // Do not log origins, request bodies, reset tokens or credentials.
+    console.warn('analytics auth rejected: origin check failed')
+    return new Response('Request rejected. Open the admin page directly and try again.',{status:403,headers:{'Cache-Control':'no-store','Content-Type':'text/plain; charset=utf-8'}})
+  }
   if(Number(request.headers.get('content-length')??0)>4096)return new Response(null,{status:413})
   let path='/admin/analytics'
   try{
@@ -57,5 +61,5 @@ export async function POST(request:Request){
     const result=await signIn(form.get('password')??'',form.get('remember')==='on')
     if(!result)return back(request,path,'invalid')
     const res=back(request);res.cookies.set(COOKIE,result.token,cookieOptions(result.lifetime));return res
-  }catch{return back(request,path,'unavailable')}
+  }catch{console.warn('analytics auth operation failed');return back(request,path,'unavailable')}
 }

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import { createHash, randomBytes, scryptSync } from 'node:crypto'
 import { aggregateRows, engagementRows, deviceCategories, allowedOrigin, isTrackEvent, referrerSource } from '../src/lib/analytics-model.ts'
 import { configured, newSession, verifyPassword, verifySession } from '../src/lib/analytics-auth.ts'
@@ -321,3 +322,14 @@ assert(!screenshotEmail.text.includes('0s idle, 0s background'))
 assert(screenshotEmail.html.includes('white-space:nowrap'))
 assert.equal(screenshotEmail.text.split('Activity timeline (IST):')[1].match(/17 Dec 2026 · IST/g)?.length,1)
 console.log('PASS: screenshot reproduction, distinct project exposures/clicks, separate navigation and action counts, compact timeline and source estimates.')
+
+// The recovery form must retain the browser's same-origin Origin header.
+// Null origins must never bypass auth CSRF validation.
+const resetPageSource=readFileSync(new URL('../src/app/admin/analytics/reset/page.tsx',import.meta.url),'utf8')
+assert.match(resetPageSource,/referrer:'same-origin'/)
+const authRequest=(origin:string,site='same-origin')=>new Request('https://www.byraju.in/admin/analytics/auth',{method:'POST',headers:{origin,'sec-fetch-site':site}})
+assert(allowedOrigin(authRequest('https://www.byraju.in')))
+assert(!allowedOrigin(authRequest('null')))
+assert(!allowedOrigin(authRequest('https://other.example','cross-site')))
+assert(!allowedOrigin(authRequest('https://www.byraju.in','cross-site')))
+console.log('PASS: reset page preserves same-origin form Origin; null and cross-site auth requests remain rejected.')

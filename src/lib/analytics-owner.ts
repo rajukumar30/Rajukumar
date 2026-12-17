@@ -79,7 +79,8 @@ export async function requestReset(){
   try{
     const result=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({from:process.env.ANALYTICS_RESET_FROM,to:[process.env.ANALYTICS_OWNER_EMAIL],subject:'Reset your byraju analytics password',text:'A password reset was requested for your private byraju analytics dashboard. Open this link within 15 minutes: '+url+'\n\nIf you did not request this, ignore the email. Your password has not changed.'}),cache:'no-store',signal:AbortSignal.timeout(10000)})
     if(result.ok)return true
-  }catch{}
+    console.warn('analytics reset email rejected', {httpStatus:result.status})
+  }catch{console.warn('analytics reset email delivery unconfirmed')}
   // Invalidate only this unsent reset token. Never log its raw value or the email payload.
   await sql`UPDATE portfolio_analytics.admin_resets SET used_at=now() WHERE token_hash=${digest}`
   return false
